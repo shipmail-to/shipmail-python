@@ -94,6 +94,18 @@ forwarding = client.mailboxes.create_forwarding("mbx_...", {
     "destination": "owner@example.net",
     "recipient": "support@example.com",
 })
+# Forwards nothing by itself: a rule with {"type": "forward", "forwarding_id": ...} sends mail to it.
+accountant = client.mailboxes.create_forwarding("mbx_...", {
+    "destination": "accountant@example.net",
+    "rules_only": True,
+})
+# New destinations skip bounces and automatic replies. Send the same destination with
+# "skip_automated": False to forward them too. The destination changes in place, with no new
+# confirmation; a pending one keeps its confirmation link.
+client.mailboxes.create_forwarding("mbx_...", {
+    "destination": "accountant@example.net",
+    "skip_automated": False,
+})
 forwarding_list = client.mailboxes.list_forwarding("mbx_...")
 client.mailboxes.delete_forwarding("mbx_...", forwarding["id"])
 app_password = client.mailboxes.create_app_password("mbx_...", {
@@ -224,6 +236,28 @@ analytics = client.messages.list_analytics({
 # Follow analytics["pagination"]["next_cursor"], then persist snapshot_at.
 ```
 
+#### Held for review
+
+An API key can hold email to outside addresses for review (`constraints["hold_external_sends"]` in
+`client.capabilities.get()`). For such a key, when any To, Cc or Bcc recipient is outside your
+organization's own domains, `messages.send`, `messages.reply` and `threads.reply` save the email as
+a draft in the sending mailbox and return a `HeldMessage` (HTTP 202) instead of a `Message`.
+Nothing was sent: a person reviews and sends the draft from Shipmail.
+
+```python
+from shipmail import is_held_message
+
+result = client.messages.send(params)
+if is_held_message(result):
+    print("Not sent, held as draft", result["draft_id"], result["external_recipients"])
+else:
+    print("Sent", result["id"])
+```
+
+Every other path that would email an outside address for such a key, including a send with
+`scheduled_at` or custom `headers`, raises `AuthorizationError` with
+`code == "external_send_requires_review"`.
+
 ### Transactional domains and senders
 
 A transactional domain is a sending subdomain of one of your verified domains, such as `mail.example.com`. A transactional sender is an address on it, such as `hello@mail.example.com`, whose replies go to a mailbox you choose.
@@ -264,7 +298,28 @@ client.smtp_credentials.revoke(credential["id"])
 
 ### Scheduled messages and attachments
 
-Stage raw files up to 25 MB and use the returned opaque ID instead of embedding base64 in JSON.
+`attachment_from_path` reads a file into an inline base64 attachment. It takes the filename from
+the path and the content type from the extension (`application/octet-stream` when unknown); pass
+`filename=` or `content_type=` to override them. It is a plain function, so it works with both
+`Shipmail` and `AsyncShipmail`. The whole email can be up to 10 MB, encoding included, which
+leaves about 7 MB for files. Inline attachments are the only ones a transactional sender takes.
+
+```python
+from shipmail import attachment_from_path
+
+client.messages.send({
+    "mailbox_id": "mbx_...",
+    "to": ["customer@example.com"],
+    "subject": "Invoice",
+    "text": "Attached.",
+    "attachments": [
+        attachment_from_path("invoice.pdf"),
+        attachment_from_path("export", filename="export.csv", content_type="text/csv"),
+    ],
+})
+```
+
+For larger files, stage raw files up to 25 MB and use the returned opaque ID instead of embedding base64 in JSON.
 Base64 attachments remain supported for existing clients.
 
 ```python
@@ -462,6 +517,9 @@ only an opt-out, and returns a `suppression_removal` object when an opt-out rema
 suppression was removed. Lift it with fresh consent instead:
 `client.suppressions.resubscribe("reader@example.com", {"consent_source": "Replied to ask to rejoin"})`
 works for any address, and resubscribing a subscriber in their audience also lifts it.
+`client.suppressions.remove_batch({"emails": ["a@example.com", "b@example.com"]})` removes up to
+500 suppressions at once and returns one result per address; an address with only an opt-out is
+`skipped_consent_opt_out`.
 
 ### Templates
 
@@ -643,6 +701,8 @@ except ShipmailError as err:
 The SDK retries eligible requests after connection errors, `429` responses, and retryable `5xx` errors. Automatic retries apply to `GET`, `HEAD`, and `OPTIONS`. Only POST, PATCH, and PUT mutations can retry, and they require an explicit `idempotency_key` method option or an `Idempotency-Key` header. Reuse the same key for the same operation. DELETE requests and errors marked non-retryable are never retried.
 
 `max_retries` defaults to 2 (up to 3 total attempts) and must be a non-negative integer. Set it to 0 to disable retries.
+
+Errors expose `outcome_unknown` and `retry_after`. If a write has an unknown outcome, check the original operation before submitting it again. Replay a supported write only with the same request and original idempotency key.
 
 A valid `Retry-After` header, in seconds or HTTP-date format, takes precedence over the rate-limit error body's `retry_after`. Otherwise, retries use exponential backoff with jitter. If the requested delay exceeds 60 seconds, the SDK returns the error without retrying automatically; schedule any later retry after that delay.
 

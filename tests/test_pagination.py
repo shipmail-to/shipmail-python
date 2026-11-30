@@ -3,11 +3,29 @@ from __future__ import annotations
 from urllib.parse import parse_qs, urlparse
 
 import httpx
+import pytest
 
 from .conftest import json_response, make_client
 
 
 class TestSyncPagination:
+    @pytest.mark.parametrize("next_cursor", [None, "second"])
+    def test_stops_when_cursor_cannot_advance(self, next_cursor: str | None) -> None:
+        cursors: list[str | None] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            cursors.append(request.url.params.get("cursor"))
+            assert len(cursors) <= 2
+            return json_response({
+                "data": [{"id": len(cursors)}],
+                "pagination": {"next_cursor": "second" if len(cursors) == 1 else next_cursor, "has_more": True},
+            })
+
+        client = make_client(handler)
+        page = client.domains.list_auto_paginating()
+        assert list(page) == [{"id": 1}, {"id": 2}]
+        assert cursors == [None, "second"]
+
     def test_iterates_through_multiple_pages(self) -> None:
         request_count = {"value": 0}
 

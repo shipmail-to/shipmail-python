@@ -9,6 +9,8 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlencode
 
+import httpx
+
 from ._version import VERSION
 
 logger = logging.getLogger("shipmail")
@@ -18,12 +20,21 @@ DEFAULT_MAX_RETRIES = 2
 DEFAULT_TIMEOUT = 30.0
 
 
+def _query_value(value: str | int | bool | list[str]) -> str:
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return ",".join(value)
+    return str(value)
+
+
 @dataclass
 class RequestOptions:
     method: str
     path: str
     body: Any = None
-    query: dict[str, str | int | bool | None] | None = None
+    # A list goes out as one comma-separated value.
+    query: dict[str, str | int | bool | list[str] | None] | None = None
     raw_body: bytes | None = None
     content_type: str | None = None
     method_options: dict[str, Any] | None = None
@@ -67,12 +78,10 @@ def _retry_delay(value: str | None, error: Any) -> float | None:
     return None
 
 
-def _can_retry(options: RequestOptions, headers: dict[str, str]) -> bool:
+def _can_retry(options: RequestOptions, headers: httpx.Headers) -> bool:
     method = options.method.upper()
     return method in {"GET", "HEAD", "OPTIONS"} or (
-        method in {"POST", "PATCH", "PUT"} and any(
-            key.lower() == "idempotency-key" and bool(value.strip()) for key, value in headers.items()
-        )
+        method in {"POST", "PATCH", "PUT"} and bool(headers.get("Idempotency-Key", "").strip())
     )
 
 
@@ -111,11 +120,11 @@ class BaseClient:
         self._timeout = timeout
         self._default_headers = dict(default_headers) if default_headers else {}
 
-    def _build_url(self, path: str, query: dict[str, str | int | bool | None] | None = None) -> str:
+    def _build_url(self, path: str, query: dict[str, str | int | bool | list[str] | None] | None = None) -> str:
         url = f"{self._base_url}{path}"
         if query:
             filtered = {
-                k: (str(v).lower() if isinstance(v, bool) else str(v)) for k, v in query.items() if v is not None
+                k: _query_value(v) for k, v in query.items() if v is not None
             }
             if filtered:
                 url = f"{url}?{urlencode(filtered)}"
@@ -126,13 +135,13 @@ class BaseClient:
         method_options: dict[str, Any] | None = None,
         *,
         accept: str = "application/json",
-    ) -> dict[str, str]:
-        headers: dict[str, str] = {
-            **self._default_headers,
+    ) -> httpx.Headers:
+        headers = httpx.Headers(self._default_headers)
+        headers.update({
             "Authorization": f"Bearer {self._api_key}",
             "User-Agent": f"shipmail-python/{VERSION}",
             "Accept": accept,
-        }
+        })
         if method_options:
             extra = method_options.get("headers")
             if extra:

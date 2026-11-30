@@ -21,7 +21,15 @@ class Member(TypedDict):
     name: str
     role: MemberRole
     mailbox_access: MemberMailboxAccess
+    # A Manage only Owner or Admin sets up domains, mailboxes and settings, cannot read mail, and
+    # holds no seat.
+    manage_only: bool
     created_at: str
+
+
+class SetMemberManageOnlyParams(TypedDict):
+    # `True` switches to Manage only; `False` restores mail access, which takes a seat.
+    manage_only: bool
 
 
 ListMembersParams = PaginationParams
@@ -37,6 +45,8 @@ class Invitation(TypedDict):
     mailbox_access: MemberMailboxAccess
     # Only a `member` can carry `editor`.
     newsletter_role: Literal["editor"] | None
+    # An Admin invited as Manage only joins without mail access and holds no seat.
+    manage_only: bool
     created_at: str
     expires_at: str | None
 
@@ -55,3 +65,6 @@ class InviteMemberParams(_InviteMemberParamsRequired, total=False):
     mailbox_access: MemberMailboxAccessScope
     mailbox_ids: list[str]
     newsletter_role: Literal["editor"] | None
+    # Invite an Admin as Manage only: `role` `admin`, `selected` access, no mailboxes, no newsletter
+    # role. Needs no free seat.
+    manage_only: bool

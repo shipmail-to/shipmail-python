@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal, TypedDict, Union
 
 from .common import PaginationParams
+from .newsletter import NewsletterPublishTarget
 from .suppression import SuppressionReason
 
 SubscriberStatus = Literal[
@@ -33,6 +34,21 @@ SubscriberSkipReason = Literal[
     "soft_bounce",
     "manual",
     "not_resubscribable_status",
+]
+
+# Why an add refused an address as invalid. "duplicate": the address appears earlier in the same
+# request. "typo": a likely misspelled domain; suggestion holds the corrected address.
+# "undeliverable": Shipmail will not send to the address.
+SubscriberInvalidReason = Literal[
+    "malformed",
+    "duplicate",
+    "role_address",
+    "test_address",
+    "disposable_domain",
+    "typo",
+    "spam_trap",
+    "no_mail_domain",
+    "undeliverable",
 ]
 
 MergeFields = dict[str, str | int | float | bool | None]
@@ -70,9 +86,19 @@ class Audience(TypedDict):
     feed_url: str | None
     # Whether new issues for this audience start with a View in browser link.
     view_in_browser_default: bool
+    # Whether a new newsletter tracks opens and clicks when its creator omits track_engagement.
+    track_engagement_default: bool
+    # Where new issues created in the dashboard go. Needs the website or feed on, or it is email.
+    publish_target_default: NewsletterPublishTarget
+    # Whether new issues created in the dashboard add UTM tags to their links.
+    add_utm_tags_default: bool
+    # The feed title link new issues created in the dashboard start with, or None for none.
+    feed_entry_url_default: str | None
     cleanup_enabled: bool
     cleanup_ignored_issues: int
     cleanup_inactive_days: int
+    # Whether a cold subscriber gets the last-chance email first, or turns dormant with no email.
+    cleanup_send_last_chance: bool
     confirmation_email_copy: EmailCopy | None
     last_chance_email_copy: EmailCopy | None
     created_at: str
@@ -152,9 +178,16 @@ class UpdateAudienceParams(TypedDict, total=False):
     name: str
     description: str | None
     view_in_browser_default: bool
+    track_engagement_default: bool
+    # The starting Publish to, UTM tags and feed title link of issues created in the dashboard.
+    # Existing issues keep their own values. None clears the feed title link.
+    publish_target_default: NewsletterPublishTarget
+    add_utm_tags_default: bool
+    feed_entry_url_default: str | None
     cleanup_enabled: bool
     cleanup_ignored_issues: int
     cleanup_inactive_days: int
+    cleanup_send_last_chance: bool
     # Replaces that email's wording; None or {} clears it. Adding or changing text needs a paid
     # plan and newsletter sending in good standing (403 otherwise).
     confirmation_email_copy: EmailCopy | None
@@ -186,13 +219,29 @@ class AddSubscriberParams(_AddSubscriberParamsRequired, total=False):
     consent_ip: str | None
 
 
-class AddSubscribersBatchParams(TypedDict):
+class _AddSubscribersBatchParamsRequired(TypedDict):
     subscribers: list[AddSubscriberParams]
+
+
+class AddSubscribersBatchParams(_AddSubscribersBatchParamsRequired, total=False):
+    # Check the list without adding anyone: each row gets the outcome it would have, and nothing is
+    # written, charged or sent. It does not check the subscriber cap, the monthly add quota or the
+    # API key's welcome-recipient permission.
+    dry_run: bool
 
 
 class UpdateSubscriberParams(TypedDict, total=False):
     display_name: str | None
     merge_fields: MergeFields
+
+
+# "organization" (the default): no newsletter of the organization reaches the address again.
+# "audience": the subscriber leaves this audience only, as an issue's unsubscribe link does.
+UnsubscribeScope = Literal["organization", "audience"]
+
+
+class UnsubscribeSubscriberParams(TypedDict, total=False):
+    scope: UnsubscribeScope
 
 
 class ResubscribeSubscriberParams(TypedDict):
@@ -226,12 +275,20 @@ class _SubscriberResultRequired(TypedDict):
 
 
 class SubscriberResult(_SubscriberResultRequired, total=False):
-    # Present only when outcome is "skipped_not_mailable".
-    reason: SubscriberSkipReason
+    # A SubscriberSkipReason when outcome is "skipped_not_mailable", a SubscriberInvalidReason when
+    # it is "skipped_invalid", otherwise absent.
+    reason: SubscriberSkipReason | SubscriberInvalidReason
+    # Present only when outcome is "skipped_invalid": the corrected address for a typo, else None.
+    suggestion: str | None
 
 
-class AddSubscribersBatchResult(TypedDict):
+class _AddSubscribersBatchResultRequired(TypedDict):
     results: list[SubscriberResult]
+
+
+class AddSubscribersBatchResult(_AddSubscribersBatchResultRequired, total=False):
+    # Present and True only for a dry run.
+    dry_run: Literal[True]
 
 
 class ListSubscribersParams(PaginationParams, total=False):

@@ -314,3 +314,24 @@ class TestOwnerRecoveryFields:
             },
         )
         assert err.limit is None
+
+
+class TestErrorCode:
+    def test_code_reaches_the_error_and_an_older_body_leaves_it_none(self) -> None:
+        refused = map_error_from_response(
+            403,
+            {
+                "error": {
+                    "type": "authorization_error",
+                    "code": "external_send_requires_review",
+                    "message": "This API key holds email to outside addresses for review.",
+                }
+            },
+        )
+        assert isinstance(refused, AuthorizationError)
+        assert refused.code == "external_send_requires_review"
+
+        older = map_error_from_response(
+            403, {"error": {"type": "authorization_error", "message": "Forbidden"}}
+        )
+        assert older.code is None

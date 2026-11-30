@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import time
 from typing import Any
 
@@ -34,16 +35,22 @@ def verify_webhook(
     if not timestamp_str:
         raise WebhookVerificationError("Missing X-Shipmail-Timestamp header")
 
+    if not timestamp_str.isascii() or not timestamp_str.isdecimal():
+        raise WebhookVerificationError("Invalid X-Shipmail-Timestamp header")
     try:
         timestamp = int(timestamp_str)
     except ValueError:
         raise WebhookVerificationError("Invalid X-Shipmail-Timestamp header") from None
 
     now = int(time.time())
+    if not math.isfinite(tolerance_in_seconds) or tolerance_in_seconds < 0:
+        raise WebhookVerificationError("Invalid webhook timestamp tolerance")
     if abs(now - timestamp) > tolerance_in_seconds:
         raise WebhookVerificationError("Webhook timestamp is outside tolerance window")
 
-    payload = f"v1={timestamp}\n{body}"
+    if not secret.strip():
+        raise WebhookVerificationError("Missing webhook secret")
+    payload = f"v1={timestamp_str}\n{body}"
     expected = hmac.new(
         secret.encode("utf-8"),
         payload.encode("utf-8"),

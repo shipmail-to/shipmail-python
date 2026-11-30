@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
-from tests.conftest import json_response, make_client
+from shipmail import ListCalendarEventsParams
+from tests.conftest import json_response, make_async_client, make_client
 
 ADDRESS = "orders@papertrail-studio.test"
 
@@ -107,6 +109,36 @@ class TestList:
         client = make_client(handler)
         result = client.calendar.events.list(
             {"mailbox": ADDRESS, "from": "2026-08-01T00:00:00Z", "to": "2026-08-08T00:00:00Z"}
+        )
+        assert result["data"][0]["id"] == "evt_1"
+
+    def test_forwards_q_on_list_and_auto_paginating(self) -> None:
+        queries: list[str | None] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            queries.append(request.url.params.get("q"))
+            return json_response({"data": [mock_event], "pagination": {"next_cursor": None, "has_more": False}})
+
+        client = make_client(handler)
+        params: ListCalendarEventsParams = {
+            "mailbox": ADDRESS,
+            "from": "2026-08-01T00:00:00Z",
+            "to": "2026-08-08T00:00:00Z",
+            "q": "board",
+        }
+        client.calendar.events.list(params)
+        assert [event["id"] for event in client.calendar.events.list_auto_paginating(params)] == ["evt_1"]
+        assert queries == ["board", "board"]
+
+    @pytest.mark.asyncio
+    async def test_forwards_q_async(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.params.get("q") == "board"
+            return json_response({"data": [mock_event], "pagination": {"next_cursor": None, "has_more": False}})
+
+        client = make_async_client(handler)
+        result = await client.calendar.events.list(
+            {"mailbox": ADDRESS, "from": "2026-08-01T00:00:00Z", "to": "2026-08-08T00:00:00Z", "q": "board"}
         )
         assert result["data"][0]["id"] == "evt_1"
 

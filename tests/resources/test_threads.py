@@ -3,8 +3,10 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
-from tests.conftest import json_response, make_client
+from shipmail import is_held_message
+from tests.conftest import json_response, make_async_client, make_client
 
 mock_message = {
     "object": "message",
@@ -52,6 +54,8 @@ mock_thread = {
     "subject": "Re: Test thread",
     "message_count": 2,
     "latest_message": mock_message_2,
+    "attention_state": "waiting_on_them",
+    "attention_since": "2025-01-02T00:00:00Z",
     "created_at": "2025-01-01T00:00:00Z",
     "updated_at": "2025-01-02T00:00:00Z",
 }
@@ -97,6 +101,46 @@ class TestList:
             "cursor": "cur_abc",
             "limit": 20,
         })
+
+    def test_lists_a_batch_by_reply_state_without_mailbox_id(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.params.get("mailbox_id") is None
+            assert request.url.params.get("batch_id") == "msgb_abc123"
+            assert request.url.params.get("attention_state") == "waiting_on_them,follow_up_due"
+            assert request.url.params.get("before") == "2025-01-09T00:00:00Z"
+            assert request.url.params.get("after") == "2025-01-01T00:00:00Z"
+            return json_response({"data": [mock_thread], "pagination": {"next_cursor": None, "has_more": False}})
+
+        client = make_client(handler)
+        result = client.threads.list({
+            "batch_id": "msgb_abc123",
+            "attention_state": ["waiting_on_them", "follow_up_due"],
+            "before": "2025-01-09T00:00:00Z",
+            "after": "2025-01-01T00:00:00Z",
+        })
+        assert result["data"][0]["attention_state"] == "waiting_on_them"
+        assert result["data"][0]["attention_since"] == "2025-01-02T00:00:00Z"
+
+    @pytest.mark.asyncio
+    async def test_async_sends_a_single_attention_state(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.params.get_list("attention_state") == ["needs_reply"]
+            return json_response({"data": [], "pagination": {"next_cursor": None, "has_more": False}})
+
+        client = make_async_client(handler)
+        await client.threads.list({"mailbox_id": "mbx_456", "attention_state": "needs_reply"})
+
+    def test_auto_paginates_a_batch(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.params.get("batch_id") == "msgb_abc123"
+            assert request.url.params.get("attention_state") == "waiting_on_them"
+            return json_response({"data": [mock_thread], "pagination": {"next_cursor": None, "has_more": False}})
+
+        client = make_client(handler)
+        threads = list(
+            client.threads.list_auto_paginating(batch_id="msgb_abc123", attention_state="waiting_on_them")
+        )
+        assert [thread["id"] for thread in threads] == ["thr_789"]
 
 
 class TestGet:
@@ -234,3 +278,33 @@ class TestReply:
             "text": "Later",
             "scheduled_at": "2026-06-07T09:30:00.000Z",
         })
+
+
+held = {
+    "object": "held_message",
+    "status": "held_for_review",
+    "draft_id": "drf_2",
+    "mailbox_id": "mbx_456",
+    "external_recipients": ["a@client.com", "b@client.com"],
+    "client_reference": None,
+    "batch_id": None,
+}
+
+
+class TestReplyHeldForReview:
+    def test_returns_a_held_message_on_202(self) -> None:
+        client = make_client(lambda _request: json_response(held, 202))
+        result = client.threads.reply(
+            "thr_789", {"mailbox_id": "mbx_456", "to": ["a@client.com"], "text": "Thanks"}
+        )
+        assert is_held_message(result)
+        assert result["draft_id"] == "drf_2"
+
+    @pytest.mark.asyncio
+    async def test_async_returns_a_held_message_on_202(self) -> None:
+        client = make_async_client(lambda _request: json_response(held, 202))
+        result = await client.threads.reply(
+            "thr_789", {"mailbox_id": "mbx_456", "to": ["a@client.com"], "text": "Thanks"}
+        )
+        assert is_held_message(result)
+        assert result["external_recipients"] == ["a@client.com", "b@client.com"]

@@ -181,6 +181,34 @@ class TestResponseHandling:
 
 
 class TestErrorMapping:
+    @pytest.mark.parametrize("operation", ["read", "keyed send", "unkeyed send"])
+    def test_outage_preserves_status_and_safe_retry_guidance(self, operation: str) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                503,
+                json={"error": {"type": "internal_error", "code": "service_unavailable", "message": "Outage"}},
+                headers={"Retry-After": "60"},
+            )
+
+        client = make_client(handler)
+        with pytest.raises(ShipmailError) as exc_info:
+            if operation == "read":
+                client.status.get()
+            else:
+                client.messages.send(
+                    {"mailbox_id": "mbx_1", "to": ["user@example.com"], "subject": "Test", "text": "Test"},
+                    {"idempotency_key": "test-operation"} if operation == "keyed send" else None,
+                )
+
+        error = exc_info.value
+        assert error.status == 503
+        assert error.code == "service_unavailable"
+        assert error.retry_after == 60
+        assert error.retryable == (operation != "unkeyed send")
+        assert error.outcome_unknown == (operation == "unkeyed send")
+        if error.outcome_unknown:
+            assert "Check the original operation" in str(error)
+
     def test_maps_api_error_body_to_typed_error(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             return json_response(

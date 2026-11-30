@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
+from .._attachment import content_type_for_filename
 from .._base_client import RequestOptions
 from .._pagination import AsyncPage, SyncPage
 
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
         CreateInboxReplyDraftParams,
         CreateMailboxAppPasswordParams,
         CreateMailboxFolderParams,
+        CreateMailboxAliasParams,
         CreateMailboxForwardingParams,
         CreateMailboxImportParams,
         CreateMailboxParams,
@@ -44,6 +46,8 @@ if TYPE_CHECKING:
         MailboxExport,
         MailboxFolder,
         MailboxFolders,
+        MailboxAlias,
+        MailboxAliasList,
         MailboxForwarding,
         MailboxForwardingList,
         MailboxIdentities,
@@ -99,9 +103,11 @@ class SyncMailboxes:
         *,
         filename: str,
         data: bytes,
-        content_type: str = "application/octet-stream",
+        content_type: str | None = None,
         options: MethodOptions | None = None,
     ) -> StagedAttachment:
+        if content_type is None:
+            content_type = content_type_for_filename(filename)
         return self._client.request(
             RequestOptions(
                 method="POST",
@@ -254,6 +260,7 @@ class SyncMailboxes:
         params: ListInboxMessagesParams | None = None,
         options: MethodOptions | None = None,
     ) -> InboxMessages:
+        """Check search_index_incomplete on live lists filtered by search_text, from, to, or subject."""
         return self._client.request(
             RequestOptions(
                 method="GET",
@@ -272,6 +279,7 @@ class SyncMailboxes:
                     "limit": params.get("limit") if params else None,
                     "has_keyword": params.get("has_keyword") if params else None,
                     "not_keyword": params.get("not_keyword") if params else None,
+                    "unread": params.get("unread") if params else None,
                 },
                 method_options=options,
             )
@@ -308,12 +316,14 @@ class SyncMailboxes:
         params: ListInboxThreadsParams | None = None,
         options: MethodOptions | None = None,
     ) -> InboxThreads:
+        """List thread attention states from the database, including during a search index rebuild."""
         return self._client.request(
             RequestOptions(
                 method="GET",
                 path=f"/mailboxes/{quote(id, safe='')}/inbox/threads",
                 query={
                     "attention_state": params.get("attention_state") if params else None,
+                    "unread": params.get("unread") if params else None,
                     "sort_by": params.get("sort_by") if params else None,
                     "order": params.get("order") if params else None,
                     "after": params.get("after") if params else None,
@@ -498,7 +508,13 @@ class SyncMailboxes:
         options: MethodOptions | None = None,
         *,
         expected_content_sha256: str | None = None,
+        archive: bool | None = None,
     ) -> InboxReplyDraftSend:
+        body: dict[str, str | bool] = {}
+        if expected_content_sha256 is not None:
+            body["expected_content_sha256"] = expected_content_sha256
+        if archive is not None:
+            body["archive"] = archive
         return self._client.request(
             RequestOptions(
                 method="POST",
@@ -506,11 +522,7 @@ class SyncMailboxes:
                     f"/mailboxes/{quote(id, safe='')}/inbox/threads/{quote(thread_id, safe='')}"
                     f"/drafts/{quote(draft_id, safe='')}/send"
                 ),
-                body=(
-                    {"expected_content_sha256": expected_content_sha256}
-                    if expected_content_sha256 is not None
-                    else None
-                ),
+                body=body or None,
                 method_options=options,
             )
         )
@@ -656,6 +668,29 @@ class SyncMailboxes:
             RequestOptions(
                 method="DELETE",
                 path=f"/mailboxes/{quote(id, safe='')}/app-passwords/{quote(app_password_id, safe='')}",
+                method_options=options,
+            )
+        )
+
+    def list_aliases(self, id: str, options: MethodOptions | None = None) -> MailboxAliasList:
+        return self._client.request(
+            RequestOptions(method="GET", path=f"/mailboxes/{quote(id, safe='')}/aliases", method_options=options)
+        )
+
+    def create_alias(
+        self, id: str, params: CreateMailboxAliasParams, options: MethodOptions | None = None
+    ) -> MailboxAlias:
+        return self._client.request(
+            RequestOptions(
+                method="POST", path=f"/mailboxes/{quote(id, safe='')}/aliases", body=params, method_options=options
+            )
+        )
+
+    def delete_alias(self, id: str, alias_id: str, options: MethodOptions | None = None) -> None:
+        self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=f"/mailboxes/{quote(id, safe='')}/aliases/{quote(alias_id, safe='')}",
                 method_options=options,
             )
         )
@@ -849,9 +884,11 @@ class AsyncMailboxes:
         *,
         filename: str,
         data: bytes,
-        content_type: str = "application/octet-stream",
+        content_type: str | None = None,
         options: MethodOptions | None = None,
     ) -> StagedAttachment:
+        if content_type is None:
+            content_type = content_type_for_filename(filename)
         return await self._client.request(
             RequestOptions(
                 method="POST",
@@ -1004,6 +1041,7 @@ class AsyncMailboxes:
         params: ListInboxMessagesParams | None = None,
         options: MethodOptions | None = None,
     ) -> InboxMessages:
+        """Check search_index_incomplete on live lists filtered by search_text, from, to, or subject."""
         return await self._client.request(
             RequestOptions(
                 method="GET",
@@ -1022,6 +1060,7 @@ class AsyncMailboxes:
                     "limit": params.get("limit") if params else None,
                     "has_keyword": params.get("has_keyword") if params else None,
                     "not_keyword": params.get("not_keyword") if params else None,
+                    "unread": params.get("unread") if params else None,
                 },
                 method_options=options,
             )
@@ -1060,12 +1099,14 @@ class AsyncMailboxes:
         params: ListInboxThreadsParams | None = None,
         options: MethodOptions | None = None,
     ) -> InboxThreads:
+        """List thread attention states from the database, including during a search index rebuild."""
         return await self._client.request(
             RequestOptions(
                 method="GET",
                 path=f"/mailboxes/{quote(id, safe='')}/inbox/threads",
                 query={
                     "attention_state": params.get("attention_state") if params else None,
+                    "unread": params.get("unread") if params else None,
                     "sort_by": params.get("sort_by") if params else None,
                     "order": params.get("order") if params else None,
                     "after": params.get("after") if params else None,
@@ -1250,7 +1291,13 @@ class AsyncMailboxes:
         options: MethodOptions | None = None,
         *,
         expected_content_sha256: str | None = None,
+        archive: bool | None = None,
     ) -> InboxReplyDraftSend:
+        body: dict[str, str | bool] = {}
+        if expected_content_sha256 is not None:
+            body["expected_content_sha256"] = expected_content_sha256
+        if archive is not None:
+            body["archive"] = archive
         return await self._client.request(
             RequestOptions(
                 method="POST",
@@ -1258,11 +1305,7 @@ class AsyncMailboxes:
                     f"/mailboxes/{quote(id, safe='')}/inbox/threads/{quote(thread_id, safe='')}"
                     f"/drafts/{quote(draft_id, safe='')}/send"
                 ),
-                body=(
-                    {"expected_content_sha256": expected_content_sha256}
-                    if expected_content_sha256 is not None
-                    else None
-                ),
+                body=body or None,
                 method_options=options,
             )
         )
@@ -1408,6 +1451,29 @@ class AsyncMailboxes:
             RequestOptions(
                 method="DELETE",
                 path=f"/mailboxes/{quote(id, safe='')}/app-passwords/{quote(app_password_id, safe='')}",
+                method_options=options,
+            )
+        )
+
+    async def list_aliases(self, id: str, options: MethodOptions | None = None) -> MailboxAliasList:
+        return await self._client.request(
+            RequestOptions(method="GET", path=f"/mailboxes/{quote(id, safe='')}/aliases", method_options=options)
+        )
+
+    async def create_alias(
+        self, id: str, params: CreateMailboxAliasParams, options: MethodOptions | None = None
+    ) -> MailboxAlias:
+        return await self._client.request(
+            RequestOptions(
+                method="POST", path=f"/mailboxes/{quote(id, safe='')}/aliases", body=params, method_options=options
+            )
+        )
+
+    async def delete_alias(self, id: str, alias_id: str, options: MethodOptions | None = None) -> None:
+        await self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=f"/mailboxes/{quote(id, safe='')}/aliases/{quote(alias_id, safe='')}",
                 method_options=options,
             )
         )

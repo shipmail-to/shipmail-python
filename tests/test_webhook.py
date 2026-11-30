@@ -80,6 +80,13 @@ class TestVerifyWebhook:
         event = verify_webhook(VALID_BODY, headers, TEST_SECRET, tolerance_in_seconds=600)
         assert event["event_id"] == "evt_123"
 
+    def test_requires_a_configured_secret_and_finite_tolerance(self) -> None:
+        headers, _ = make_signed_payload(TEST_SECRET, VALID_BODY)
+        with pytest.raises(WebhookVerificationError, match="Missing webhook secret"):
+            verify_webhook(VALID_BODY, headers, "")
+        with pytest.raises(WebhookVerificationError, match="Invalid webhook timestamp tolerance"):
+            verify_webhook(VALID_BODY, headers, TEST_SECRET, tolerance_in_seconds=float("inf"))
+
     def test_missing_signature_header_raises(self) -> None:
         ts = str(int(time.time()))
         with pytest.raises(WebhookVerificationError, match="Missing X-Shipmail-Signature header"):

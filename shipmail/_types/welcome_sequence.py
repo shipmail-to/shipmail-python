@@ -4,6 +4,8 @@ from typing import Literal, TypedDict
 
 from .newsletter import NewsletterBlock, NewsletterStylingMode
 
+WelcomeStepCondition = Literal["clicked", "not_clicked"]
+
 
 class WelcomeStep(TypedDict):
     object: Literal["welcome_step"]
@@ -11,6 +13,7 @@ class WelcomeStep(TypedDict):
     audience_id: str | None
     position: int
     wait_minutes: int
+    condition: WelcomeStepCondition | None
     sender_identity_id: str | None
     subject: str | None
     preview_text: str | None
@@ -50,6 +53,7 @@ class CreateWelcomeStepParams(_CreateWelcomeStepRequired, total=False):
     blocks: list[NewsletterBlock]
     content_markdown: str
     wait_minutes: int
+    condition: WelcomeStepCondition | None
     sender_identity_id: str
     track_engagement: bool
     add_utm_tags: bool
@@ -62,6 +66,7 @@ class UpdateWelcomeStepParams(TypedDict, total=False):
     blocks: list[NewsletterBlock]
     content_markdown: str
     wait_minutes: int
+    condition: WelcomeStepCondition | None
     sender_identity_id: str
     track_engagement: bool
     add_utm_tags: bool

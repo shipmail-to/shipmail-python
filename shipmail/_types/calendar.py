@@ -27,6 +27,10 @@ class _RecurrenceRequired(TypedDict):
 
 
 class Recurrence(_RecurrenceRequired, total=False):
+    """A create, or an update that changes start, duration or recurrence, is
+    refused with 422 when one occurrence lasts longer than the time until the
+    next one, or when until is before start."""
+
     interval: int
     count: int
     until: str
@@ -133,6 +137,9 @@ _ListCalendarEventsRequired = TypedDict(
 class ListCalendarEventsParams(_ListCalendarEventsRequired, PaginationParams, total=False):
     expand: bool
     calendar_id: str
+    q: str
+    """Search text, 1 to 200 characters after trimming. Every word must match the start of a word in
+    the title, description, location or an attendee name or address, ignoring case and accents."""
 
 
 class GetCalendarEventParams(TypedDict):

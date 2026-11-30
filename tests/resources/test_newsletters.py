@@ -32,6 +32,7 @@ mock_newsletter = {
     "add_utm_tags": False,
     "opened_count": None,
     "clicked_count": None,
+    "feed_click_count": None,
     "send_limit": None,
     "held_count": 0,
     "subject_b": None,
@@ -436,6 +437,7 @@ class TestNewsletters:
                     "view_in_browser": False,
                     "opened_count": 12,
                     "clicked_count": 4,
+                    "feed_click_count": 7,
                 }
             )
 
@@ -457,6 +459,7 @@ class TestNewsletters:
         assert newsletter["add_utm_tags"] is True
         assert newsletter["opened_count"] == 12
         assert newsletter["clicked_count"] == 4
+        assert newsletter["feed_click_count"] == 7
 
     def test_preflight_sends_post(self) -> None:
         response = {"object": "newsletter_preflight", "newsletter_id": "nws_123", "status": "passed", "items": []}

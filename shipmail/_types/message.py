@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Literal, TypedDict
+from typing import Literal, TypeGuard, TypedDict, Union
 
 from .common import (
+    ApiErrorInfo,
     DataMode,
     EmailRecipient,
     EmailRecipientInput,
@@ -25,7 +26,10 @@ class MessageRuleDisposition(TypedDict):
     stop_rule_id: str | None
 
 
-class Message(TypedDict):
+SendArchiveStatus = Literal["not_requested", "pending", "done", "failed", "cancelled"]
+
+
+class _MessageRequired(TypedDict):
     object: Literal["message"]
     id: str
     mailbox_id: str
@@ -34,6 +38,8 @@ class Message(TypedDict):
     source_rfc_message_id: str | None
     delivered_rfc_message_id: str | None
     client_reference: str | None
+    # The POST /messages/batch request this message came from, or None.
+    batch_id: str | None
     metadata: dict[str, str | int | float | bool | None]
     headers: list[OutboundHeader]
     subject: str | None
@@ -49,6 +55,66 @@ class Message(TypedDict):
     scheduled_at: str | None
     created_at: str
     updated_at: str
+
+
+class Message(_MessageRequired, total=False):
+    archive: SendArchiveStatus
+
+
+class HeldMessage(TypedDict):
+    """Returned with HTTP 202 instead of a Message when the API key holds email to outside
+    addresses for review and a recipient is outside the organization's own domains. Nothing was
+    sent: the email was saved as a draft in the sending mailbox, and a person reviews and sends it
+    from Shipmail."""
+
+    object: Literal["held_message"]
+    status: Literal["held_for_review"]
+    # The draft the email was saved as, in the sending mailbox.
+    draft_id: str
+    mailbox_id: str
+    # The To, Cc and Bcc addresses outside the organization's own domains.
+    external_recipients: list[str]
+    # The client_reference the send named. It is kept with the draft, with metadata and
+    # track_reply, and applied to the message a person sends from it.
+    client_reference: str | None
+    # The POST /messages/batch request this hold came from, or None.
+    batch_id: str | None
+
+
+class MessageBatchItemError(TypedDict):
+    """A batch item that was refused. The other items of the batch were still processed."""
+
+    object: Literal["error"]
+    # The item's position in the request's messages list.
+    index: int
+    # The HTTP status this item alone would have had.
+    status: int
+    error: ApiErrorInfo
+
+
+MessageBatchItem = Union[Message, HeldMessage, MessageBatchItemError]
+
+
+class MessageBatch(TypedDict):
+    object: Literal["message_batch"]
+    batch_id: str
+    # One result per item, in request order.
+    data: list[MessageBatchItem]
+
+
+class SendMessageBatchParams(TypedDict):
+    # 1 to 50 messages, each a send body.
+    messages: list[SendMessageParams]
+
+
+def is_held_message(value: Message | HeldMessage | MessageBatchItemError) -> TypeGuard[HeldMessage]:
+    """True when a send or reply was held for review as a draft instead of being sent."""
+    return value.get("object") == "held_message"
+
+
+def is_message_batch_item_error(value: MessageBatchItem) -> TypeGuard[MessageBatchItemError]:
+    """True when a batch item was refused instead of being sent or held."""
+    return value.get("object") == "error"
 
 
 class _AttachmentRequired(TypedDict):
@@ -99,7 +165,8 @@ class _SendMessageRequired(TypedDict):
 
 
 # "hello@example.com" or "Acme Support <hello@example.com>".
-# For a transactional sender, pass the bare sender address. Shipmail adds its name and Reply-To.
+# For a transactional sender, pass the bare sender address. Shipmail adds its name, and its
+# Reply-To unless you set reply_to.
 _SendMessageFrom = TypedDict("_SendMessageFrom", {"from": str}, total=False)
 
 
@@ -199,8 +266,12 @@ class UpdateScheduledMessageParams(_UpdateScheduledMessageRequired, total=False)
 
 
 class ListMessagesParams(PaginationParams, total=False):
+    """One of mailbox_id, client_reference or batch_id is required."""
+
     mailbox_id: str
     client_reference: str
+    # Messages sent by one POST /messages/batch request.
+    batch_id: str
 
 
 class MessageAnalytics(TypedDict):
@@ -244,6 +315,9 @@ class _ReplyToMessageRequired(TypedDict):
 
 
 class ReplyToMessageParams(_ReplyToMessageRequired, total=False):
+    archive: bool
+    attachments: list[Attachment]
+    staged_attachment_ids: list[str]
     html: str
     text: str
     cc: list[EmailRecipientInput]

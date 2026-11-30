@@ -29,6 +29,7 @@ def _slots_query(
     return {
         "from": params.get("from") if params else None,
         "to": params.get("to") if params else None,
+        "duration": params.get("duration") if params else None,
     }
 
 

@@ -15,8 +15,10 @@ class TestGet:
                 "domain_ids": None,
                 "audience_ids": None,
                 "resource_semantics": "legacy-intersection",
+                "hold_external_sends": True,
             },
             "allowed_mcp_tools": ["shipmail_list_messages", "shipmail_send_message"],
+            "aliases": {"used": 3, "limit": 10},
             "organization": {
                 "default_timezone": "Europe/Lisbon",
                 "ai": {"models_enabled": True, "automatic_send_enabled": False},
@@ -34,3 +36,5 @@ class TestGet:
             "shipmail_send_message",
         ]
         assert result["organization"]["default_timezone"] == "Europe/Lisbon"
+        assert result["constraints"]["hold_external_sends"] is True
+        assert result["aliases"] == {"used": 3, "limit": 10}

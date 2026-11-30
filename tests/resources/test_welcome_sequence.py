@@ -13,6 +13,7 @@ mock_step = {
     "audience_id": "aud_123",
     "position": 1,
     "wait_minutes": 60,
+    "condition": "clicked",
     "sender_identity_id": "nwsid_1",
     "subject": "Welcome",
     "preview_text": None,
@@ -48,13 +49,17 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return json_response(mock_sequence)
     if path == "/v1/audiences/aud_123/welcome-sequence/steps":
         assert request.method == "POST"
-        assert json.loads(request.content) == {"subject": "Welcome", "content_markdown": "# Hi"}
+        assert json.loads(request.content) == {
+            "subject": "Welcome",
+            "content_markdown": "# Hi",
+            "condition": "clicked",
+        }
         return json_response(mock_step, 201)
     assert path == "/v1/audiences/aud_123/welcome-sequence/steps/nwswstp_1"
     if request.method == "DELETE":
         return json_response({"object": "welcome_step", "id": "nwswstp_1", "deleted": True})
     assert request.method == "PATCH"
-    assert json.loads(request.content) == {"wait_minutes": 0}
+    assert json.loads(request.content) == {"wait_minutes": 0, "condition": None}
     return json_response(mock_step)
 
 
@@ -64,10 +69,11 @@ class TestWelcomeSequence:
         assert client.audiences.welcome_sequence.get("aud_123")["active_readers"] == 3
         assert client.audiences.welcome_sequence.update("aud_123", {"enabled": True})["enabled"] is True
         step = client.audiences.welcome_sequence.create_step(
-            "aud_123", {"subject": "Welcome", "content_markdown": "# Hi"}
+            "aud_123", {"subject": "Welcome", "content_markdown": "# Hi", "condition": "clicked"}
         )
         assert step["id"] == "nwswstp_1"
-        client.audiences.welcome_sequence.update_step("aud_123", "nwswstp_1", {"wait_minutes": 0})
+        assert step["condition"] == "clicked"
+        client.audiences.welcome_sequence.update_step("aud_123", "nwswstp_1", {"wait_minutes": 0, "condition": None})
         assert client.audiences.welcome_sequence.delete_step("aud_123", "nwswstp_1")["deleted"] is True
 
     @pytest.mark.asyncio
@@ -77,8 +83,8 @@ class TestWelcomeSequence:
         assert sequence["steps"][0]["wait_minutes"] == 60
         await client.audiences.welcome_sequence.update("aud_123", {"enabled": True})
         await client.audiences.welcome_sequence.create_step(
-            "aud_123", {"subject": "Welcome", "content_markdown": "# Hi"}
+            "aud_123", {"subject": "Welcome", "content_markdown": "# Hi", "condition": "clicked"}
         )
-        await client.audiences.welcome_sequence.update_step("aud_123", "nwswstp_1", {"wait_minutes": 0})
+        await client.audiences.welcome_sequence.update_step("aud_123", "nwswstp_1", {"wait_minutes": 0, "condition": None})
         deleted = await client.audiences.welcome_sequence.delete_step("aud_123", "nwswstp_1")
         assert deleted["deleted"] is True

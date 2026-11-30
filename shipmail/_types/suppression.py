@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional, TypedDict, Union
+from typing import List, Literal, Optional, TypedDict, Union
 
 from .common import PaginationParams
 
@@ -10,7 +10,8 @@ SuppressionEntryReason = Literal["hard_bounce", "complaint", "manual", "soft_bou
 # "suppression" is address health (bounces, complaints, manual blocks), which remove() lifts.
 # "newsletter_optout" is the reader's own unsubscribe, which only a resubscribe lifts.
 SuppressionSource = Literal["suppression", "newsletter_optout"]
-# "all" blocks every send. The others come from a complaint and block one kind of email:
+# "all" blocks every send, though email a person writes from a mailbox ignores a "soft_bounce"
+# entry. The others come from a complaint and block one kind of email:
 # "marketing" newsletters, "transactional" application senders, "mailbox" mail from a mailbox.
 SuppressionScope = Literal["all", "marketing", "transactional", "mailbox"]
 # The scopes an entry you add can have.
@@ -24,6 +25,11 @@ class Suppression(TypedDict):
     scope: SuppressionScope
     # None when the entry is permanent.
     expires_at: Optional[str]
+    # True while a soft-bounce pause holds automated mail to the address, either the entry itself
+    # (reason soft_bounce) or a pause held beside another block. Mail a person writes is never paused.
+    paused: bool
+    # When the pause ends; None when it is permanent or there is none.
+    paused_until: Optional[str]
     created_at: str
     source: Literal["suppression"]
 
@@ -36,6 +42,8 @@ class NewsletterOptoutSuppression(TypedDict):
     reason: Literal["unsubscribe"]
     scope: Literal["marketing"]
     expires_at: None
+    paused: Literal[False]
+    paused_until: None
     created_at: str
     source: Literal["newsletter_optout"]
     # The issue the reader unsubscribed from, when known.
@@ -56,6 +64,29 @@ class SuppressionRemoval(TypedDict):
     removed: Literal[True]
     newsletter_optout_remains: Literal[True]
     message: str
+
+
+class RemoveSuppressionsBatchParams(TypedDict):
+    # 1 to 500 addresses. Each is trimmed and lowercased; duplicates are collapsed.
+    emails: List[str]
+
+
+# "skipped_consent_opt_out": the address only has a newsletter opt-out, which is never removed.
+# "failed": an unexpected error on that one address; the others still ran, so retry it.
+SuppressionRemovalOutcome = Literal["removed", "not_found", "skipped_consent_opt_out", "failed"]
+
+
+class SuppressionRemovalResult(TypedDict):
+    email_address: str
+    outcome: SuppressionRemovalOutcome
+    # True when a newsletter opt-out still blocks newsletters to the address.
+    newsletter_optout_remains: bool
+
+
+class RemoveSuppressionsBatchResult(TypedDict):
+    """remove_batch(): one result per distinct address, in input order."""
+
+    results: List[SuppressionRemovalResult]
 
 
 class ResubscribeNewsletterOptoutParams(TypedDict):

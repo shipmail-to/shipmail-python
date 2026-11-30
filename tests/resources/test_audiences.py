@@ -18,9 +18,14 @@ mock_audience = {
     "feed_enabled": False,
     "feed_url": None,
     "view_in_browser_default": True,
+    "track_engagement_default": False,
+    "publish_target_default": "email_and_website",
+    "add_utm_tags_default": False,
+    "feed_entry_url_default": None,
     "cleanup_enabled": True,
     "cleanup_ignored_issues": 6,
     "cleanup_inactive_days": 180,
+    "cleanup_send_last_chance": True,
     "confirmation_email_copy": None,
     "last_chance_email_copy": None,
     "created_at": "2026-01-01T00:00:00Z",
@@ -112,6 +117,43 @@ class TestAudiences:
         audience = client.audiences.update("aud_123", {"view_in_browser_default": False})
         assert audience["view_in_browser_default"] is False
 
+    def test_update_sends_publishing_defaults(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {
+                "publish_target_default": "website",
+                "add_utm_tags_default": True,
+                "feed_entry_url_default": None,
+            }
+            return json_response(
+                {**mock_audience, "publish_target_default": "website", "add_utm_tags_default": True}
+            )
+
+        client = make_client(handler)
+        audience = client.audiences.update(
+            "aud_123",
+            {
+                "publish_target_default": "website",
+                "add_utm_tags_default": True,
+                "feed_entry_url_default": None,
+            },
+        )
+        assert audience["publish_target_default"] == "website"
+        assert audience["add_utm_tags_default"] is True
+
+    def test_update_sends_tracking_default_and_last_chance(self) -> None:
+        body = {"track_engagement_default": True, "cleanup_send_last_chance": False}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == body
+            return json_response({**mock_audience, **body})
+
+        client = make_client(handler)
+        audience = client.audiences.update(
+            "aud_123", {"track_engagement_default": True, "cleanup_send_last_chance": False}
+        )
+        assert audience["track_engagement_default"] is True
+        assert audience["cleanup_send_last_chance"] is False
+
     def test_update_sends_email_copy_and_null_to_clear(self) -> None:
         confirmation = {"fr": {"subject": "Confirmez votre inscription", "message": "Un clic et c'est fait."}}
 
@@ -162,6 +204,34 @@ class TestSubscribers:
             "aud_123", {"subscribers": [{"email_address": "jane@shipmail.to"}]}
         )
         assert len(result["results"]) == 1
+
+    def test_add_batch_forwards_dry_run(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {
+                "subscribers": [{"email_address": "alex@gamil.com"}],
+                "dry_run": True,
+            }
+            return json_response(
+                {
+                    "dry_run": True,
+                    "results": [
+                        {
+                            "email_address": "alex@gamil.com",
+                            "outcome": "skipped_invalid",
+                            "reason": "typo",
+                            "suggestion": "alex@gmail.com",
+                        }
+                    ],
+                }
+            )
+
+        client = make_client(handler)
+        result = client.audiences.subscribers.add_batch(
+            "aud_123", {"subscribers": [{"email_address": "alex@gamil.com"}], "dry_run": True}
+        )
+        assert result["dry_run"] is True
+        assert result["results"][0]["reason"] == "typo"
+        assert result["results"][0]["suggestion"] == "alex@gmail.com"
 
     def test_list_forwards_status_filter(self) -> None:
         response = {"data": [mock_subscriber], "pagination": {"next_cursor": None, "has_more": False}}
@@ -233,6 +303,15 @@ class TestSubscribers:
 
         client = make_client(handler)
         subscriber = client.audiences.subscribers.unsubscribe("aud_123", "audmem_1")
+        assert subscriber["status"] == "unsubscribed"
+
+    def test_unsubscribe_sends_the_scope_when_given(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"scope": "audience"}
+            return json_response({**mock_subscriber, "status": "unsubscribed"})
+
+        client = make_client(handler)
+        subscriber = client.audiences.subscribers.unsubscribe("aud_123", "audmem_1", {"scope": "audience"})
         assert subscriber["status"] == "unsubscribed"
 
     def test_resubscribe_sends_post_with_consent_source(self) -> None:
@@ -341,6 +420,44 @@ class TestAudienceFeeds:
 
 class TestAsyncAudiences:
     @pytest.mark.asyncio
+    async def test_add_batch_forwards_dry_run(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/audiences/aud_123/subscribers/batch"
+            assert json.loads(request.content)["dry_run"] is True
+            return json_response(
+                {
+                    "dry_run": True,
+                    "results": [
+                        {
+                            "email_address": "a@shipmail.to",
+                            "outcome": "skipped_invalid",
+                            "reason": "duplicate",
+                            "suggestion": None,
+                        }
+                    ],
+                }
+            )
+
+        client = make_async_client(handler)
+        result = await client.audiences.subscribers.add_batch(
+            "aud_123", {"subscribers": [{"email_address": "a@shipmail.to"}], "dry_run": True}
+        )
+        await client.aclose()
+        assert result["results"][0]["reason"] == "duplicate"
+
+    @pytest.mark.asyncio
+    async def test_unsubscribe_sends_the_scope(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/audiences/aud_123/subscribers/audmem_1/unsubscribe"
+            assert json.loads(request.content) == {"scope": "organization"}
+            return json_response({**mock_subscriber, "status": "unsubscribed"})
+
+        client = make_async_client(handler)
+        subscriber = await client.audiences.subscribers.unsubscribe("aud_123", "audmem_1", {"scope": "organization"})
+        await client.aclose()
+        assert subscriber["status"] == "unsubscribed"
+
+    @pytest.mark.asyncio
     async def test_update_sends_email_copy(self) -> None:
         last_chance = {"en": {"subject": "Still with us?", "message": "Keep getting our letters."}}
 
@@ -365,6 +482,45 @@ class TestAsyncAudiences:
         audience = await client.audiences.update("aud_123", {"view_in_browser_default": False})
         await client.aclose()
         assert audience["view_in_browser_default"] is False
+
+    @pytest.mark.asyncio
+    async def test_update_sends_publishing_defaults(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {
+                "publish_target_default": "email",
+                "feed_entry_url_default": "https://example.com/blog",
+            }
+            return json_response(
+                {
+                    **mock_audience,
+                    "publish_target_default": "email",
+                    "feed_entry_url_default": "https://example.com/blog",
+                }
+            )
+
+        client = make_async_client(handler)
+        audience = await client.audiences.update(
+            "aud_123",
+            {"publish_target_default": "email", "feed_entry_url_default": "https://example.com/blog"},
+        )
+        await client.aclose()
+        assert audience["feed_entry_url_default"] == "https://example.com/blog"
+
+    @pytest.mark.asyncio
+    async def test_update_sends_tracking_default_and_last_chance(self) -> None:
+        body = {"track_engagement_default": True, "cleanup_send_last_chance": False}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == body
+            return json_response({**mock_audience, **body})
+
+        client = make_async_client(handler)
+        audience = await client.audiences.update(
+            "aud_123", {"track_engagement_default": True, "cleanup_send_last_chance": False}
+        )
+        await client.aclose()
+        assert audience["track_engagement_default"] is True
+        assert audience["cleanup_send_last_chance"] is False
 
 
 class TestAsyncSubscribers:

@@ -13,24 +13,27 @@ from ._base_client import (
     RequestOptions,
     _calculate_backoff,
     _can_retry,
-    _retry_delay,
     _is_api_error_body,
     _is_retryable_status,
+    _retry_delay,
 )
-from ._errors import APIConnectionError, ShipmailError, map_error_from_response
+from ._errors import _UNKNOWN_OUTCOME_MESSAGE, APIConnectionError, ShipmailError, map_error_from_response
 from .resources.audiences import AsyncAudiences, SyncAudiences
 from .resources.automations import AsyncAutomations, SyncAutomations
 from .resources.booking_link import AsyncBookingLinks, SyncBookingLinks
 from .resources.booking_page import AsyncBookingPages, SyncBookingPages
+from .resources.booking_settings import AsyncBookingSettings, SyncBookingSettings
 from .resources.calendar import AsyncCalendar, SyncCalendar
 from .resources.capabilities import AsyncCapabilities, SyncCapabilities
 from .resources.organization import AsyncOrganization, SyncOrganization
 from .resources.customers import AsyncCustomers, SyncCustomers
+from .resources.docs import AsyncDocs, SyncDocs
 from .resources.domains import AsyncDomains, SyncDomains
 from .resources.event_queues import AsyncEventQueues, SyncEventQueues
 from .resources.mailboxes import AsyncMailboxes, SyncMailboxes
 from .resources.members import AsyncMembers, SyncMembers
 from .resources.messages import AsyncMessages, SyncMessages
+from .resources.newsletter_flows import AsyncNewsletterFlows, SyncNewsletterFlows
 from .resources.newsletters import AsyncNewsletters, SyncNewsletters
 from .resources.reply_scans import AsyncReplyScans, SyncReplyScans
 from .resources.scheduled_messages import AsyncScheduledMessages, SyncScheduledMessages
@@ -46,19 +49,48 @@ from .resources.webhooks import AsyncWebhooks, SyncWebhooks
 logger = logging.getLogger("shipmail")
 
 
+def _response_error(response: httpx.Response, can_retry: bool) -> ShipmailError:
+    request_id = response.headers.get("x-request-id")
+    status = response.status_code
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+
+    if _is_api_error_body(body):
+        error = map_error_from_response(status, body, request_id)
+    else:
+        error = ShipmailError(
+            f"Request failed with status {status}",
+            status=status,
+            request_id=request_id,
+            retryable=_is_retryable_status(status),
+        )
+
+    error.retry_after = _retry_delay(response.headers.get("retry-after"), error)
+    error.retryable = can_retry and error.retryable
+    if status >= 500 and not can_retry:
+        error.args = (_UNKNOWN_OUTCOME_MESSAGE,)
+        error.outcome_unknown = True
+    return error
+
+
 class Shipmail(BaseClient):
     audiences: SyncAudiences
     automations: SyncAutomations
     booking_links: SyncBookingLinks
     booking_pages: SyncBookingPages
+    booking_settings: SyncBookingSettings
     calendar: SyncCalendar
     capabilities: SyncCapabilities
     customers: SyncCustomers
+    docs: SyncDocs
     domains: SyncDomains
     event_queues: SyncEventQueues
     mailboxes: SyncMailboxes
     members: SyncMembers
     messages: SyncMessages
+    newsletter_flows: SyncNewsletterFlows
     newsletters: SyncNewsletters
     organization: SyncOrganization
     reply_scans: SyncReplyScans
@@ -96,14 +128,17 @@ class Shipmail(BaseClient):
         self.automations = SyncAutomations(self)
         self.booking_links = SyncBookingLinks(self)
         self.booking_pages = SyncBookingPages(self)
+        self.booking_settings = SyncBookingSettings(self)
         self.calendar = SyncCalendar(self)
         self.capabilities = SyncCapabilities(self)
         self.customers = SyncCustomers(self)
+        self.docs = SyncDocs(self)
         self.domains = SyncDomains(self)
         self.event_queues = SyncEventQueues(self)
         self.mailboxes = SyncMailboxes(self)
         self.members = SyncMembers(self)
         self.messages = SyncMessages(self)
+        self.newsletter_flows = SyncNewsletterFlows(self)
         self.newsletters = SyncNewsletters(self)
         self.organization = SyncOrganization(self)
         self.reply_scans = SyncReplyScans(self)
@@ -132,7 +167,7 @@ class Shipmail(BaseClient):
                 time.sleep(delay)
 
             try:
-                request_headers = dict(headers)
+                request_headers = headers.copy()
                 content: bytes | None = None
                 json_body: Any = None
 
@@ -152,7 +187,7 @@ class Shipmail(BaseClient):
                     timeout=effective_timeout,
                 )
             except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
-                last_error = APIConnectionError(str(exc))
+                last_error = APIConnectionError(str(exc), outcome_unknown=not can_retry)
                 if can_retry and attempt < self._max_retries:
                     retry_after_s = None
                     continue
@@ -164,24 +199,8 @@ class Shipmail(BaseClient):
             if response.is_success:
                 return response.json()
 
-            request_id = response.headers.get("x-request-id")
-
-            try:
-                error_body = response.json()
-            except Exception:
-                error_body = None
-
-            if _is_api_error_body(error_body):
-                last_error = map_error_from_response(response.status_code, error_body, request_id)
-            else:
-                last_error = ShipmailError(
-                    f"Request failed with status {response.status_code}",
-                    status=response.status_code,
-                    request_id=request_id,
-                    retryable=_is_retryable_status(response.status_code),
-                )
-
-            retry_after_s = _retry_delay(response.headers.get("retry-after"), last_error)
+            last_error = _response_error(response, can_retry)
+            retry_after_s = last_error.retry_after
             if (
                 not can_retry
                 or not last_error.retryable
@@ -214,7 +233,7 @@ class Shipmail(BaseClient):
                     timeout=effective_timeout,
                 )
             except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
-                last_error = APIConnectionError(str(exc))
+                last_error = APIConnectionError(str(exc), outcome_unknown=not can_retry)
                 if can_retry and attempt < self._max_retries:
                     retry_after_s = None
                     continue
@@ -223,24 +242,8 @@ class Shipmail(BaseClient):
             if response.is_success:
                 return response.content
 
-            request_id = response.headers.get("x-request-id")
-
-            try:
-                error_body = response.json()
-            except Exception:
-                error_body = None
-
-            if _is_api_error_body(error_body):
-                last_error = map_error_from_response(response.status_code, error_body, request_id)
-            else:
-                last_error = ShipmailError(
-                    f"Request failed with status {response.status_code}",
-                    status=response.status_code,
-                    request_id=request_id,
-                    retryable=_is_retryable_status(response.status_code),
-                )
-
-            retry_after_s = _retry_delay(response.headers.get("retry-after"), last_error)
+            last_error = _response_error(response, can_retry)
+            retry_after_s = last_error.retry_after
             if (
                 not can_retry
                 or not last_error.retryable
@@ -266,14 +269,17 @@ class AsyncShipmail(BaseClient):
     automations: AsyncAutomations
     booking_links: AsyncBookingLinks
     booking_pages: AsyncBookingPages
+    booking_settings: AsyncBookingSettings
     calendar: AsyncCalendar
     capabilities: AsyncCapabilities
     customers: AsyncCustomers
+    docs: AsyncDocs
     domains: AsyncDomains
     event_queues: AsyncEventQueues
     mailboxes: AsyncMailboxes
     members: AsyncMembers
     messages: AsyncMessages
+    newsletter_flows: AsyncNewsletterFlows
     newsletters: AsyncNewsletters
     organization: AsyncOrganization
     reply_scans: AsyncReplyScans
@@ -311,14 +317,17 @@ class AsyncShipmail(BaseClient):
         self.automations = AsyncAutomations(self)
         self.booking_links = AsyncBookingLinks(self)
         self.booking_pages = AsyncBookingPages(self)
+        self.booking_settings = AsyncBookingSettings(self)
         self.calendar = AsyncCalendar(self)
         self.capabilities = AsyncCapabilities(self)
         self.customers = AsyncCustomers(self)
+        self.docs = AsyncDocs(self)
         self.domains = AsyncDomains(self)
         self.event_queues = AsyncEventQueues(self)
         self.mailboxes = AsyncMailboxes(self)
         self.members = AsyncMembers(self)
         self.messages = AsyncMessages(self)
+        self.newsletter_flows = AsyncNewsletterFlows(self)
         self.newsletters = AsyncNewsletters(self)
         self.organization = AsyncOrganization(self)
         self.reply_scans = AsyncReplyScans(self)
@@ -347,7 +356,7 @@ class AsyncShipmail(BaseClient):
                 await asyncio.sleep(delay)
 
             try:
-                request_headers = dict(headers)
+                request_headers = headers.copy()
                 content: bytes | None = None
                 json_body: Any = None
 
@@ -367,7 +376,7 @@ class AsyncShipmail(BaseClient):
                     timeout=effective_timeout,
                 )
             except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
-                last_error = APIConnectionError(str(exc))
+                last_error = APIConnectionError(str(exc), outcome_unknown=not can_retry)
                 if can_retry and attempt < self._max_retries:
                     retry_after_s = None
                     continue
@@ -379,24 +388,8 @@ class AsyncShipmail(BaseClient):
             if response.is_success:
                 return response.json()
 
-            request_id = response.headers.get("x-request-id")
-
-            try:
-                error_body = response.json()
-            except Exception:
-                error_body = None
-
-            if _is_api_error_body(error_body):
-                last_error = map_error_from_response(response.status_code, error_body, request_id)
-            else:
-                last_error = ShipmailError(
-                    f"Request failed with status {response.status_code}",
-                    status=response.status_code,
-                    request_id=request_id,
-                    retryable=_is_retryable_status(response.status_code),
-                )
-
-            retry_after_s = _retry_delay(response.headers.get("retry-after"), last_error)
+            last_error = _response_error(response, can_retry)
+            retry_after_s = last_error.retry_after
             if (
                 not can_retry
                 or not last_error.retryable
@@ -429,7 +422,7 @@ class AsyncShipmail(BaseClient):
                     timeout=effective_timeout,
                 )
             except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
-                last_error = APIConnectionError(str(exc))
+                last_error = APIConnectionError(str(exc), outcome_unknown=not can_retry)
                 if can_retry and attempt < self._max_retries:
                     retry_after_s = None
                     continue
@@ -438,24 +431,8 @@ class AsyncShipmail(BaseClient):
             if response.is_success:
                 return response.content
 
-            request_id = response.headers.get("x-request-id")
-
-            try:
-                error_body = response.json()
-            except Exception:
-                error_body = None
-
-            if _is_api_error_body(error_body):
-                last_error = map_error_from_response(response.status_code, error_body, request_id)
-            else:
-                last_error = ShipmailError(
-                    f"Request failed with status {response.status_code}",
-                    status=response.status_code,
-                    request_id=request_id,
-                    retryable=_is_retryable_status(response.status_code),
-                )
-
-            retry_after_s = _retry_delay(response.headers.get("retry-after"), last_error)
+            last_error = _response_error(response, can_retry)
+            retry_after_s = last_error.retry_after
             if (
                 not can_retry
                 or not last_error.retryable

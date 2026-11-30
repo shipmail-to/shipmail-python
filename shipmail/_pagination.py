@@ -23,12 +23,8 @@ class SyncPage(Generic[T]):
     def __iter__(self) -> Iterator[T]:
         from ._base_client import RequestOptions
 
-        cursor: str | None = None
-
+        query = dict(self._query)
         while True:
-            query = dict(self._query)
-            if cursor is not None:
-                query["cursor"] = cursor
             response = self._client.request(
                 RequestOptions(
                     method="GET",
@@ -42,8 +38,9 @@ class SyncPage(Generic[T]):
 
             pagination = response["pagination"]
             cursor = pagination.get("next_cursor")
-            if not pagination.get("has_more"):
+            if not pagination.get("has_more") or not cursor or cursor == query.get("cursor"):
                 break
+            query["cursor"] = cursor
 
 
 class AsyncPage(Generic[T]):
@@ -60,12 +57,8 @@ class AsyncPage(Generic[T]):
     async def __aiter__(self) -> AsyncIterator[T]:
         from ._base_client import RequestOptions
 
-        cursor: str | None = None
-
+        query = dict(self._query)
         while True:
-            query = dict(self._query)
-            if cursor is not None:
-                query["cursor"] = cursor
             response = await self._client.request(
                 RequestOptions(
                     method="GET",
@@ -79,5 +72,6 @@ class AsyncPage(Generic[T]):
 
             pagination = response["pagination"]
             cursor = pagination.get("next_cursor")
-            if not pagination.get("has_more"):
+            if not pagination.get("has_more") or not cursor or cursor == query.get("cursor"):
                 break
+            query["cursor"] = cursor

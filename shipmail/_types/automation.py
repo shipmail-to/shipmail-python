@@ -145,7 +145,7 @@ class AutomationRun(TypedDict):
 
 
 # Why an automation would not run, in the order they are checked. message_not_live,
-# mailbox_not_in_trigger and message_in_junk appear only in a test result. See the TypeScript SDK
+# mailbox_not_in_trigger, own_message and message_in_junk appear only in a test result. See the TypeScript SDK
 # or the docs for each.
 AutomationBlockedReason = Literal[
     "automation_not_active",
@@ -156,13 +156,18 @@ AutomationBlockedReason = Literal[
     "owner_unavailable",
     "message_not_live",
     "mailbox_not_in_trigger",
+    "own_message",
     "message_in_junk",
     "models_disabled",
     "model_budget_exhausted",
 ]
 
 # Why a Send-mode automation runs, but writes drafts instead of sending.
-AutomationSendDegradedReason = Literal["automatic_send_disabled", "writing_style_required"]
+AutomationSendDegradedReason = Literal[
+    "automatic_send_disabled",
+    "writing_style_required",
+    "automatic_send_reply_to_differs",
+]
 
 
 class Automation(TypedDict):
@@ -198,7 +203,13 @@ class AutomationTestCondition(TypedDict):
     # The classifier's confidence for a semantic condition, else None.
     confidence: float | None
     not_evaluated_reason: (
-        Literal["earlier_condition_failed", "models_disabled", "model_budget_exhausted", "classifier_failed"]
+        Literal[
+            "earlier_condition_failed",
+            "own_message",
+            "models_disabled",
+            "model_budget_exhausted",
+            "classifier_failed",
+        ]
         | None
     )
 

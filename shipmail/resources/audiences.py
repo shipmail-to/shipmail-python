@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         ListSubscribersParams,
         ResendSubscriberConfirmationParams,
         ResubscribeSubscriberParams,
+        UnsubscribeSubscriberParams,
         Subscriber,
         SubscriberResult,
         UpdateAudienceParams,
@@ -132,10 +133,19 @@ class SyncSubscribers:
             )
         )
 
-    def unsubscribe(self, audience_id: str, subscriber_id: str, options: MethodOptions | None = None) -> Subscriber:
+    def unsubscribe(
+        self,
+        audience_id: str,
+        subscriber_id: str,
+        params: UnsubscribeSubscriberParams | None = None,
+        options: MethodOptions | None = None,
+    ) -> Subscriber:
         return self._client.request(
             RequestOptions(
-                method="POST", path=f"{_member(audience_id, subscriber_id)}/unsubscribe", method_options=options
+                method="POST",
+                path=f"{_member(audience_id, subscriber_id)}/unsubscribe",
+                body=params,
+                method_options=options,
             )
         )
 
@@ -244,6 +254,7 @@ class SyncWelcomeSequences:
         params: CreateWelcomeStepParams,
         options: MethodOptions | None = None,
     ) -> WelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return self._client.request(
             RequestOptions(
                 method="POST",
@@ -260,6 +271,7 @@ class SyncWelcomeSequences:
         params: UpdateWelcomeStepParams,
         options: MethodOptions | None = None,
     ) -> WelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return self._client.request(
             RequestOptions(
                 method="PATCH",
@@ -272,6 +284,7 @@ class SyncWelcomeSequences:
     def delete_step(
         self, audience_id: str, step_id: str, options: MethodOptions | None = None
     ) -> DeletedWelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return self._client.request(
             RequestOptions(method="DELETE", path=_welcome_step(audience_id, step_id), method_options=options)
         )
@@ -437,11 +450,18 @@ class AsyncSubscribers:
         )
 
     async def unsubscribe(
-        self, audience_id: str, subscriber_id: str, options: MethodOptions | None = None
+        self,
+        audience_id: str,
+        subscriber_id: str,
+        params: UnsubscribeSubscriberParams | None = None,
+        options: MethodOptions | None = None,
     ) -> Subscriber:
         return await self._client.request(
             RequestOptions(
-                method="POST", path=f"{_member(audience_id, subscriber_id)}/unsubscribe", method_options=options
+                method="POST",
+                path=f"{_member(audience_id, subscriber_id)}/unsubscribe",
+                body=params,
+                method_options=options,
             )
         )
 
@@ -550,6 +570,7 @@ class AsyncWelcomeSequences:
         params: CreateWelcomeStepParams,
         options: MethodOptions | None = None,
     ) -> WelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return await self._client.request(
             RequestOptions(
                 method="POST",
@@ -566,6 +587,7 @@ class AsyncWelcomeSequences:
         params: UpdateWelcomeStepParams,
         options: MethodOptions | None = None,
     ) -> WelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return await self._client.request(
             RequestOptions(
                 method="PATCH",
@@ -578,6 +600,7 @@ class AsyncWelcomeSequences:
     async def delete_step(
         self, audience_id: str, step_id: str, options: MethodOptions | None = None
     ) -> DeletedWelcomeStep:
+        """Deprecated. Use the newsletter_flows resource."""
         return await self._client.request(
             RequestOptions(method="DELETE", path=_welcome_step(audience_id, step_id), method_options=options)
         )

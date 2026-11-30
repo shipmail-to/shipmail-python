@@ -9,6 +9,24 @@ from .conftest import json_response, make_async_client
 
 
 class TestAsyncPagination:
+    @pytest.mark.parametrize("next_cursor", [None, "second"])
+    @pytest.mark.asyncio
+    async def test_stops_when_cursor_cannot_advance(self, next_cursor: str | None) -> None:
+        cursors: list[str | None] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            cursors.append(request.url.params.get("cursor"))
+            assert len(cursors) <= 2
+            return json_response({
+                "data": [{"id": len(cursors)}],
+                "pagination": {"next_cursor": "second" if len(cursors) == 1 else next_cursor, "has_more": True},
+            })
+
+        client = make_async_client(handler)
+        page = client.domains.list_auto_paginating()
+        assert [item async for item in page] == [{"id": 1}, {"id": 2}]
+        assert cursors == [None, "second"]
+
     @pytest.mark.asyncio
     async def test_iterates_through_multiple_pages(self) -> None:
         request_count = {"value": 0}

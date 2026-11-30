@@ -11,12 +11,15 @@ if TYPE_CHECKING:
     from .._types.common import MethodOptions, PaginatedResponse
     from .._types.message import (
         CalendarInvitationResponseResult,
+        HeldMessage,
         ListMessageAnalyticsParams,
         ListMessagesParams,
         Message,
         MessageAnalyticsPage,
+        MessageBatch,
         ReplyToMessageParams,
         RespondToInvitationParams,
+        SendMessageBatchParams,
         SendMessageParams,
     )
 
@@ -25,9 +28,22 @@ class SyncMessages:
     def __init__(self, client: Shipmail) -> None:
         self._client = client
 
-    def send(self, params: SendMessageParams, options: MethodOptions | None = None) -> Message:
+    def send(
+        self, params: SendMessageParams, options: MethodOptions | None = None
+    ) -> Message | HeldMessage:
         return self._client.request(
             RequestOptions(method="POST", path="/messages", body=params, method_options=options)
+        )
+
+    def send_batch(
+        self, params: SendMessageBatchParams, options: MethodOptions | None = None
+    ) -> MessageBatch:
+        """Send up to 50 messages in one request. Each item gets its own result, in request
+        order: a Message, a HeldMessage or a MessageBatchItemError (check with is_held_message and
+        is_message_batch_item_error). A refused item does not stop the others. Retrying with the
+        same idempotency_key keeps the batch_id and never sends an item twice."""
+        return self._client.request(
+            RequestOptions(method="POST", path="/messages/batch", body=params, method_options=options)
         )
 
     def list(self, params: ListMessagesParams, options: MethodOptions | None = None) -> PaginatedResponse:
@@ -38,6 +54,7 @@ class SyncMessages:
                 query={
                     "mailbox_id": params.get("mailbox_id"),
                     "client_reference": params.get("client_reference"),
+                    "batch_id": params.get("batch_id"),
                     "cursor": params.get("cursor"),
                     "limit": params.get("limit"),
                 },
@@ -50,6 +67,7 @@ class SyncMessages:
         *,
         mailbox_id: str | None = None,
         client_reference: str | None = None,
+        batch_id: str | None = None,
         limit: int | None = None,
     ) -> SyncPage[Any]:
         return SyncPage(
@@ -58,6 +76,7 @@ class SyncMessages:
             {
                 "mailbox_id": mailbox_id,
                 "client_reference": client_reference,
+                "batch_id": batch_id,
                 "limit": limit,
             },
         )
@@ -87,7 +106,9 @@ class SyncMessages:
             RequestOptions(method="GET", path=f"/messages/{quote(id, safe='')}", method_options=options)
         )
 
-    def reply(self, id: str, params: ReplyToMessageParams, options: MethodOptions | None = None) -> Message:
+    def reply(
+        self, id: str, params: ReplyToMessageParams, options: MethodOptions | None = None
+    ) -> Message | HeldMessage:
         return self._client.request(
             RequestOptions(
                 method="POST", path=f"/messages/{quote(id, safe='')}/reply", body=params, method_options=options
@@ -109,9 +130,22 @@ class AsyncMessages:
     def __init__(self, client: AsyncShipmail) -> None:
         self._client = client
 
-    async def send(self, params: SendMessageParams, options: MethodOptions | None = None) -> Message:
+    async def send(
+        self, params: SendMessageParams, options: MethodOptions | None = None
+    ) -> Message | HeldMessage:
         return await self._client.request(
             RequestOptions(method="POST", path="/messages", body=params, method_options=options)
+        )
+
+    async def send_batch(
+        self, params: SendMessageBatchParams, options: MethodOptions | None = None
+    ) -> MessageBatch:
+        """Send up to 50 messages in one request. Each item gets its own result, in request
+        order: a Message, a HeldMessage or a MessageBatchItemError (check with is_held_message and
+        is_message_batch_item_error). A refused item does not stop the others. Retrying with the
+        same idempotency_key keeps the batch_id and never sends an item twice."""
+        return await self._client.request(
+            RequestOptions(method="POST", path="/messages/batch", body=params, method_options=options)
         )
 
     async def list(self, params: ListMessagesParams, options: MethodOptions | None = None) -> PaginatedResponse:
@@ -122,6 +156,7 @@ class AsyncMessages:
                 query={
                     "mailbox_id": params.get("mailbox_id"),
                     "client_reference": params.get("client_reference"),
+                    "batch_id": params.get("batch_id"),
                     "cursor": params.get("cursor"),
                     "limit": params.get("limit"),
                 },
@@ -134,6 +169,7 @@ class AsyncMessages:
         *,
         mailbox_id: str | None = None,
         client_reference: str | None = None,
+        batch_id: str | None = None,
         limit: int | None = None,
     ) -> AsyncPage[Any]:
         return AsyncPage(
@@ -142,6 +178,7 @@ class AsyncMessages:
             {
                 "mailbox_id": mailbox_id,
                 "client_reference": client_reference,
+                "batch_id": batch_id,
                 "limit": limit,
             },
         )
@@ -171,7 +208,9 @@ class AsyncMessages:
             RequestOptions(method="GET", path=f"/messages/{quote(id, safe='')}", method_options=options)
         )
 
-    async def reply(self, id: str, params: ReplyToMessageParams, options: MethodOptions | None = None) -> Message:
+    async def reply(
+        self, id: str, params: ReplyToMessageParams, options: MethodOptions | None = None
+    ) -> Message | HeldMessage:
         return await self._client.request(
             RequestOptions(
                 method="POST", path=f"/messages/{quote(id, safe='')}/reply", body=params, method_options=options

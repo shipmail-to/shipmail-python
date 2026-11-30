@@ -8,6 +8,16 @@ from shipmail._base_client import RequestOptions, _parse_retry_after
 from shipmail._errors import ShipmailError
 
 
+def test_operation_idempotency_key_overrides_a_differently_cased_default():
+    def handler(request):
+        assert request.headers.get_list("Idempotency-Key") == ["operation-key"]
+        return httpx.Response(200, json={})
+
+    with Shipmail("test", default_headers={"idempotency-key": "default-key"},
+                  transport=httpx.MockTransport(handler)) as client:
+        client.request(RequestOptions(method="POST", path="/test", method_options={"idempotency_key": "operation-key"}))
+
+
 @pytest.mark.parametrize("header", ["2", "Mon, 14 Sep 2026 12:00:02 GMT"])
 def test_retry_after_seconds_and_date(header):
     with patch("shipmail._base_client.time.time", return_value=1789387200):

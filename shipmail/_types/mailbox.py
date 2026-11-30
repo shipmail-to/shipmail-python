@@ -4,7 +4,7 @@ from typing import Literal, TypedDict
 
 from .common import EmailRecipientInput, PaginationParams
 from .customer import ReplyTarget
-from .message import Message
+from .message import Message, SendArchiveStatus
 
 
 class AutoReply(TypedDict):
@@ -23,6 +23,9 @@ class Mailbox(TypedDict):
     id: str
     domain_id: str
     address: str
+    """The part before the @."""
+    email: str
+    """The full address, such as hello@example.com."""
     display_name: str | None
     suspended_at: str | None
     suspension_reasons: list[MailboxSuspensionReason]
@@ -82,7 +85,14 @@ class _MailboxRuleActionFlag(TypedDict):
     type: Literal["mark_read", "star", "send_webhook"]
 
 
-MailboxRuleAction = _MailboxRuleActionMove | _MailboxRuleActionFlag
+class _MailboxRuleActionForward(TypedDict):
+    # Forwards a copy to one of the mailbox's forwarding destinations. A pending destination
+    # receives nothing until it is confirmed.
+    type: Literal["forward"]
+    forwarding_id: str
+
+
+MailboxRuleAction = _MailboxRuleActionMove | _MailboxRuleActionFlag | _MailboxRuleActionForward
 
 
 class MailboxRule(TypedDict):
@@ -315,6 +325,12 @@ InboxMessage = TypedDict(
 )
 
 
+class InboxMentionedContact(TypedDict):
+    email: str
+    # Only when the reply writes it right next to the address, as in "Jane Doe <jane@example.com>".
+    name: str | None
+
+
 InboxFullMessage = TypedDict(
     "InboxFullMessage",
     {
@@ -346,6 +362,9 @@ InboxFullMessage = TypedDict(
         "reply_text": str | None,
         "category": Literal["human", "out_of_office", "auto_reply", "bounce", "bulk", "notification"] | None,
         "out_of_office_until": str | None,
+        # For out_of_office and auto_reply mail, up to 5 addresses the reply names, without the
+        # sender, the receiving mailbox and your own domains. None for any other category.
+        "mentioned_contacts": list[InboxMentionedContact] | None,
         "security": InboxMessageSecurity,
     },
 )
@@ -380,13 +399,18 @@ class InboxCursorPagination(TypedDict):
     next_cursor: str | None
 
 
-class InboxMessages(TypedDict):
+class _InboxMessagesRequired(TypedDict):
     object: Literal["inbox_messages"]
     mailbox_id: str
     address: str
     data: list[InboxFullMessage]
     junk_total: int | None
     pagination: InboxCursorPagination
+
+
+class InboxMessages(_InboxMessagesRequired, total=False):
+    # During a rebuild, live messages filtered by search_text, from, to, or subject can be incomplete.
+    search_index_incomplete: Literal[True]
 
 
 InboxThreadAttentionState = Literal[
@@ -410,6 +434,7 @@ class InboxThreadSummary(TypedDict):
     done_at: str | None
     follow_up_at: str | None
     assigned_member_id: str | None
+    follower_member_ids: list[str]
     subject: str | None
     latest_from_address: str | None
     message_count: int
@@ -436,12 +461,17 @@ class InboxThreadsPagination(TypedDict):
     snapshot_at: str
 
 
-class InboxThreads(TypedDict):
+class _InboxThreadsRequired(TypedDict):
     object: Literal["inbox_threads"]
     mailbox_id: str
     data: list[InboxThreadSummary]
     summary: dict[InboxThreadAttentionState, int]
     pagination: InboxThreadsPagination
+
+
+class InboxThreads(_InboxThreadsRequired, total=False):
+    # Reserved for index-backed results. The thread attention queue uses database results during a search index rebuild.
+    search_index_incomplete: Literal[True]
 
 
 class InboxThreadAttentionResult(TypedDict):
@@ -454,6 +484,7 @@ class InboxThreadAttentionResult(TypedDict):
     attention_since: str | None
     done_at: str | None
     follow_up_at: str | None
+    assigned_member_id: str | None
 
 
 class InboxDraftRecipient(TypedDict):
@@ -514,6 +545,9 @@ class InboxReplyDraft(TypedDict):
     text: str | None
     # SHA-256 of the complete canonical subject/text/HTML snapshot; None when unavailable.
     content_sha256: str | None
+    # Whether the send quotes the answered message below the text. html and text hold only
+    # the draft's own text.
+    quote_history: bool
     sent_message_id: str | None
     created_at: str
     updated_at: str
@@ -539,6 +573,7 @@ class InboxReplyDraftSend(TypedDict):
     draft_id: str
     status: Literal["draft", "sending", "sent", "invalidated", "failed"]
     message: Message
+    archive: SendArchiveStatus
 
 
 class InboxThread(TypedDict):
@@ -571,6 +606,10 @@ class MailboxForwarding(TypedDict):
     destination: str
     sender: str | None
     recipient: str | None
+    # Forwards only the mail an inbox rule with a forward action sends to it.
+    rules_only: bool
+    # Bounces and automatic replies stay in the mailbox and are not forwarded.
+    skip_automated: bool
     status: Literal["pending", "active"]
     verification_sent_at: str | None
     verified_at: str | None
@@ -584,6 +623,34 @@ class MailboxForwardingList(TypedDict):
     data: list[MailboxForwarding]
 
 
+class MailboxAlias(TypedDict):
+    object: Literal["mailbox_alias"]
+    id: str
+    mailbox_id: str
+    domain_id: str
+    # The local part, as for a mailbox: "sales" for "sales@example.com".
+    address: str
+    # The full address the alias receives mail on.
+    email: str
+    created_at: str
+
+
+class MailboxAliasList(TypedDict):
+    object: Literal["mailbox_alias_list"]
+    mailbox_id: str
+    data: list[MailboxAlias]
+
+
+class _CreateMailboxAliasParamsRequired(TypedDict):
+    # The local part of the alias, such as "sales".
+    address: str
+
+
+class CreateMailboxAliasParams(_CreateMailboxAliasParamsRequired, total=False):
+    # A domain of your organization. Defaults to the mailbox's own domain.
+    domain_id: str
+
+
 class _CreateMailboxForwardingParamsRequired(TypedDict):
     destination: str
 
@@ -591,6 +658,12 @@ class _CreateMailboxForwardingParamsRequired(TypedDict):
 class CreateMailboxForwardingParams(_CreateMailboxForwardingParamsRequired, total=False):
     sender: str | None
     recipient: str | None
+    # Forward nothing by itself: only inbox rules that name this destination send mail to it.
+    # Cannot be combined with sender or recipient.
+    rules_only: bool
+    # Keep bounces and automatic replies in the mailbox instead of forwarding them. Defaults to
+    # True for a new destination; left out, an existing one keeps its setting.
+    skip_automated: bool
 
 
 class _CreateMailboxParamsRequired(TypedDict):
@@ -645,10 +718,17 @@ class ListInboxMessagesParams(_InboxMessageTextFilters, total=False):
     limit: int
     has_keyword: InboxKeyword
     not_keyword: InboxKeyword
+    # True for messages without $seen (not_keyword="$seen"), False for messages with it. In a
+    # per-person mailbox this is the team's read state, as in the stored unread counts.
+    unread: bool
 
 
 class ListInboxThreadsParams(TypedDict, total=False):
-    attention_state: InboxThreadAttentionState
+    # One state or a list of states.
+    attention_state: InboxThreadAttentionState | list[InboxThreadAttentionState]
+    # True for threads with at least one Inbox message without $seen, False for threads with none.
+    # In a per-person mailbox this is the team's read state, as in the stored unread counts.
+    unread: bool
     sort_by: Literal["attention_since", "last_message_at"]
     order: Literal["asc", "desc"]
     after: str
@@ -706,26 +786,38 @@ class CreateInboxReplyDraftParams(_CreateInboxReplyDraftParamsRequired, total=Fa
     text: str
     html: str
     reply_mode: Literal["reply", "reply_all"]
+    # Quote the answered message below your text when the draft is sent. Defaults to False.
+    quote_history: bool
     # Files uploaded through the staged attachment flow.
     staged_attachment_ids: list[str]
 
 
 class UpdateInboxReplyDraftParams(TypedDict, total=False):
-    # The new body replaces the old one. html alone derives the text part. Send html, text or
-    # attachments; without html and text the body stays.
+    # The new body replaces the old one. html alone derives the text part. Send html, text,
+    # attachments or quote_history; without html and text the body stays.
     text: str
     html: str
     # Replaces the draft's files, in this order, at most 20 and 25 MB in total. [] removes them all.
     attachments: list[DraftAttachmentSelection]
+    # Turn the quote of the answered message on or off. A change needs a new approval.
+    quote_history: bool
 
 
-class _UpdateInboxThreadAttentionParamsRequired(TypedDict):
+class _UpdateInboxThreadWorkflowParamsRequired(TypedDict):
     expected_version: int
 
 
-class UpdateInboxThreadAttentionParams(_UpdateInboxThreadAttentionParamsRequired, total=False):
+class UpdateInboxThreadWorkflowParams(_UpdateInboxThreadWorkflowParamsRequired, total=False):
     done: bool
     follow_up_at: str | None
+
+
+class AssignInboxThreadParams(TypedDict):
+    # A member with access to the mailbox, or None to unassign. Sent alone, without a version.
+    assigned_member_id: str | None
+
+
+UpdateInboxThreadAttentionParams = UpdateInboxThreadWorkflowParams | AssignInboxThreadParams
 
 
 class _DownloadInboxAttachmentParamsRequired(TypedDict):
@@ -864,6 +956,7 @@ MailboxImportProvider = Literal[
     "titan",
     "namecheap",
     "migadu",
+    "purelymail",
     "gmx",
     "mail_com",
     "mailbox_org",
@@ -888,6 +981,7 @@ MailboxImportImapProvider = Literal[
     "titan",
     "namecheap",
     "migadu",
+    "purelymail",
     "gmx",
     "mail_com",
     "mailbox_org",

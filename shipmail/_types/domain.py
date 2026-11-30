@@ -9,6 +9,7 @@ class _DomainRequired(TypedDict):
     object: Literal["domain"]
     id: str
     name: str
+    public_name: str | None
     status: DomainStatus
     managed_by: Literal["external", "shipmail"]
     dns_provider: str | None
@@ -32,8 +33,9 @@ class CreateDomainParams(TypedDict):
     name: str
 
 
-class UpdateDomainParams(TypedDict):
+class UpdateDomainParams(TypedDict, total=False):
     catch_all_mailbox_id: str | None
+    public_name: str | None
 
 
 ListDomainsParams = PaginationParams

@@ -195,6 +195,38 @@ class TestRemove:
         assert result["removed"] is True
 
 
+mock_batch_removal = {
+    "results": [
+        {"email_address": "bounced@example.com", "outcome": "removed", "newsletter_optout_remains": False},
+        {"email_address": "reader@example.com", "outcome": "skipped_consent_opt_out", "newsletter_optout_remains": True},
+    ]
+}
+
+
+class TestRemoveBatch:
+    def test_posts_the_addresses(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/suppressions/batch-remove"
+            assert json.loads(request.content) == {"emails": ["bounced@example.com", "reader@example.com"]}
+            return json_response(mock_batch_removal)
+
+        client = make_client(handler)
+        result = client.suppressions.remove_batch({"emails": ["bounced@example.com", "reader@example.com"]})
+        assert result == mock_batch_removal
+
+    @pytest.mark.asyncio
+    async def test_async_posts_the_addresses(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/suppressions/batch-remove"
+            return json_response(mock_batch_removal)
+
+        client = make_async_client(handler)
+        result = await client.suppressions.remove_batch({"emails": ["bounced@example.com", "reader@example.com"]})
+        assert result["results"][1]["outcome"] == "skipped_consent_opt_out"
+
+
 mock_lift = {
     "object": "newsletter_opt_out_lift",
     "email_address": "reader+news@example.com",

@@ -50,6 +50,7 @@ def _list_query(params: ListCalendarEventsParams) -> dict[str, str | int | bool 
         "to": params["to"],
         "expand": params.get("expand"),
         "calendar_id": params.get("calendar_id"),
+        "q": params.get("q"),
         "cursor": params.get("cursor"),
         "limit": params.get("limit"),
     }

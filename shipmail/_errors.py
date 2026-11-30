@@ -7,6 +7,10 @@ if TYPE_CHECKING:
 
 
 # The reason values this SDK knows. A newer server may send others; they pass through.
+_UNKNOWN_OUTCOME_MESSAGE = (
+    "Shipmail could not confirm the outcome. Check the original operation before submitting it again."
+)
+
 ERROR_RECOVERY_REASONS = (
     "owner_confirmation_required",
     "subscription_required",
@@ -19,7 +23,12 @@ class ShipmailError(Exception):
     status: int | None
     type: ErrorType | None
     request_id: str | None
+    # A stable code for this refusal, when the server gives one, such as
+    # external_send_requires_review.
+    code: str | None
     retryable: bool
+    outcome_unknown: bool
+    retry_after: float | None
     # Why an organization owner must act, when they can lift this refusal in
     # Shipmail. The error's type and status stay what they were.
     reason: str | None
@@ -37,15 +46,20 @@ class ShipmailError(Exception):
         type: ErrorType | None = None,
         request_id: str | None = None,
         retryable: bool = False,
+        outcome_unknown: bool = False,
         reason: str | None = None,
         action_url: str | None = None,
         limit: ErrorLimit | None = None,
+        code: str | None = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(_UNKNOWN_OUTCOME_MESSAGE if outcome_unknown else message)
         self.status = status
         self.type = type
         self.request_id = request_id
+        self.code = code
         self.retryable = retryable
+        self.outcome_unknown = outcome_unknown
+        self.retry_after = None
         self.reason = reason
         self.action_url = action_url
         self.limit = limit
@@ -70,6 +84,7 @@ class AuthorizationError(ShipmailError):
         *,
         reason: str | None = None,
         action_url: str | None = None,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -79,6 +94,7 @@ class AuthorizationError(ShipmailError):
             retryable=False,
             reason=reason,
             action_url=action_url,
+            code=code,
         )
 
 
@@ -183,10 +199,18 @@ class ConflictError(ShipmailError):
 
 
 class InternalServerError(ShipmailError):
-    def __init__(self, message: str, request_id: str | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        request_id: str | None = None,
+        *,
+        status: int = 500,
+        code: str | None = None,
+    ) -> None:
         super().__init__(
             message,
-            status=500,
+            status=status,
+            code=code,
             type="internal_error",
             request_id=request_id,
             retryable=True,
@@ -221,8 +245,8 @@ class ReconciliationRequiredError(ShipmailError):
 
 
 class APIConnectionError(ShipmailError):
-    def __init__(self, message: str) -> None:
-        super().__init__(message, retryable=True)
+    def __init__(self, message: str, *, outcome_unknown: bool = False) -> None:
+        super().__init__(message, retryable=not outcome_unknown, outcome_unknown=outcome_unknown)
 
 
 class WebhookVerificationError(ShipmailError):
@@ -265,11 +289,15 @@ def map_error_from_response(
     reason = raw_reason if isinstance(raw_reason, str) else None
     action_url = raw_action_url if isinstance(raw_action_url, str) else None
     limit = _read_error_limit(error.get("limit"))
+    raw_code = error.get("code")
+    code = raw_code if isinstance(raw_code, str) else None
 
     if error_type == "authentication_error":
         return AuthenticationError(message, rid)
     if error_type == "authorization_error":
-        return AuthorizationError(message, rid, reason=reason, action_url=action_url)
+        return AuthorizationError(
+            message, rid, reason=reason, action_url=action_url, code=code
+        )
     if error_type == "quota_exceeded":
         return QuotaExceededError(
             message, rid, reason=reason, action_url=action_url, limit=limit
@@ -295,7 +323,7 @@ def map_error_from_response(
             message, rid, message_id=error.get("message_id")
         )
     if error_type == "internal_error":
-        return InternalServerError(message, rid)
+        return InternalServerError(message, rid, status=status, code=code)
 
     return ShipmailError(
         message,
@@ -306,4 +334,5 @@ def map_error_from_response(
         reason=reason,
         action_url=action_url,
         limit=limit,
+        code=code,
     )

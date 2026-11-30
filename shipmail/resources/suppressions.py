@@ -13,6 +13,8 @@ if TYPE_CHECKING:
         CreateSuppressionParams,
         ListSuppressionsParams,
         NewsletterOptoutLift,
+        RemoveSuppressionsBatchParams,
+        RemoveSuppressionsBatchResult,
         ResubscribeNewsletterOptoutParams,
         Suppression,
         SuppressionEntry,
@@ -59,6 +61,16 @@ class SyncSuppressions:
         "consent_opt_out") when the address has only an opt-out: lift it with resubscribe()."""
         return self._client.request(
             RequestOptions(method="DELETE", path=f"/suppressions/{quote(email, safe='')}", method_options=options)
+        )
+
+    def remove_batch(
+        self, params: RemoveSuppressionsBatchParams, options: MethodOptions | None = None
+    ) -> RemoveSuppressionsBatchResult:
+        """Remove the address-health suppressions of up to 500 addresses, each as remove() would.
+        Returns one result per distinct address, in input order. A newsletter opt-out is never
+        removed: an address with only an opt-out is "skipped_consent_opt_out"."""
+        return self._client.request(
+            RequestOptions(method="POST", path="/suppressions/batch-remove", body=params, method_options=options)
         )
 
     def resubscribe(
@@ -115,6 +127,16 @@ class AsyncSuppressions:
         "consent_opt_out") when the address has only an opt-out: lift it with resubscribe()."""
         return await self._client.request(
             RequestOptions(method="DELETE", path=f"/suppressions/{quote(email, safe='')}", method_options=options)
+        )
+
+    async def remove_batch(
+        self, params: RemoveSuppressionsBatchParams, options: MethodOptions | None = None
+    ) -> RemoveSuppressionsBatchResult:
+        """Remove the address-health suppressions of up to 500 addresses, each as remove() would.
+        Returns one result per distinct address, in input order. A newsletter opt-out is never
+        removed: an address with only an opt-out is "skipped_consent_opt_out"."""
+        return await self._client.request(
+            RequestOptions(method="POST", path="/suppressions/batch-remove", body=params, method_options=options)
         )
 
     async def resubscribe(

@@ -18,7 +18,8 @@ class OrganizationAccessTrial(TypedDict):
 
 
 class OrganizationAccessMailboxes(TypedDict):
-    limit: int
+    limit: int | None
+    """None when the organization has no mailbox limit."""
     used: int
 
 

@@ -11,7 +11,8 @@ mock_mailbox = {
     "object": "mailbox",
     "id": "mbx_123",
     "domain_id": "dom_456",
-    "address": "hello@example.com",
+    "address": "hello",
+    "email": "hello@example.com",
     "display_name": "Hello",
     "suspended_at": None,
     "suspension_reasons": [],
@@ -150,6 +151,8 @@ mock_forwarding = {
     "destination": "owner@example.net",
     "sender": "newsletter@example.com",
     "recipient": "nabeel@example.com",
+    "rules_only": False,
+    "skip_automated": True,
     "status": "pending",
     "verification_sent_at": "2026-07-13T12:00:00Z",
     "verified_at": None,
@@ -290,6 +293,7 @@ mock_inbox_messages = {
             "reply_text": "Accept your Linear invite",
             "category": "human",
             "out_of_office_until": None,
+            "mentioned_contacts": None,
         }
     ],
     "pagination": {"limit": 10, "total": 1, "has_more": False, "next_cursor": None},
@@ -358,6 +362,7 @@ mock_inbox_thread = {
             "reply_text": "Hi",
             "category": "human",
             "out_of_office_until": None,
+            "mentioned_contacts": None,
         }
     ],
 }
@@ -492,7 +497,8 @@ class TestCreate:
             }
         )
         assert mailbox["id"] == "mbx_123"
-        assert mailbox["address"] == "hello@example.com"
+        assert mailbox["address"] == "hello"
+        assert mailbox["email"] == "hello@example.com"
 
     def test_creates_mailbox_without_display_name(self) -> None:
         without_name = {**mock_mailbox, "display_name": None}
@@ -611,7 +617,8 @@ class TestGet:
         client = make_client(handler)
         mailbox = client.mailboxes.get("mbx_123")
         assert mailbox["id"] == "mbx_123"
-        assert mailbox["address"] == "hello@example.com"
+        assert mailbox["address"] == "hello"
+        assert mailbox["email"] == "hello@example.com"
 
 
 class TestUpdate:
@@ -732,6 +739,28 @@ class TestForwarding:
         )
         assert forwarding["status"] == "pending"
 
+    def test_creates_forwarding_only_for_inbox_rules(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"destination": "accountant@example.net", "rules_only": True}
+            return json_response({**mock_forwarding, "sender": None, "recipient": None, "rules_only": True})
+
+        client = make_client(handler)
+        forwarding = client.mailboxes.create_forwarding(
+            "mbx_123", {"destination": "accountant@example.net", "rules_only": True}
+        )
+        assert forwarding["rules_only"] is True
+
+    def test_creates_forwarding_that_forwards_automated_mail(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"destination": "me@yahoo.example", "skip_automated": False}
+            return json_response({**mock_forwarding, "skip_automated": False})
+
+        client = make_client(handler)
+        forwarding = client.mailboxes.create_forwarding(
+            "mbx_123", {"destination": "me@yahoo.example", "skip_automated": False}
+        )
+        assert forwarding["skip_automated"] is False
+
     def test_deletes_mailbox_forwarding(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.method == "DELETE"
@@ -741,6 +770,70 @@ class TestForwarding:
         client = make_client(handler)
         result = client.mailboxes.delete_forwarding("mbx_123", "fwd_0123456789abcdefghjkmnpq")
         assert result is None
+
+
+mock_alias = {
+    "object": "mailbox_alias",
+    "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "mailbox_id": "mbx_123",
+    "domain_id": "dom_456",
+    "address": "sales",
+    "email": "sales@example.com",
+    "created_at": "2026-11-12T10:00:00.000Z",
+}
+mock_alias_list = {"object": "mailbox_alias_list", "mailbox_id": "mbx_123", "data": [mock_alias]}
+
+
+class TestAliases:
+    def test_lists_creates_and_deletes_aliases(self) -> None:
+        calls: list[tuple[str, str, str | None]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append((request.method, request.url.path, request.headers.get("idempotency-key")))
+            if request.method == "GET":
+                return json_response(mock_alias_list)
+            if request.method == "POST":
+                assert json.loads(request.content) == {"address": "sales"}
+                return json_response(mock_alias, status_code=201)
+            return httpx.Response(204)
+
+        client = make_client(handler)
+        aliases = client.mailboxes.list_aliases("mbx_123")
+        assert aliases["data"][0]["email"] == "sales@example.com"
+        alias = client.mailboxes.create_alias("mbx_123", {"address": "sales"}, {"idempotency_key": "alias-sales"})
+        assert alias["address"] == "sales"
+        assert client.mailboxes.delete_alias("mbx_123", alias["id"]) is None
+
+        assert calls == [
+            ("GET", "/v1/mailboxes/mbx_123/aliases", None),
+            ("POST", "/v1/mailboxes/mbx_123/aliases", "alias-sales"),
+            ("DELETE", f"/v1/mailboxes/mbx_123/aliases/{mock_alias['id']}", None),
+        ]
+
+
+class TestAliasesAsync:
+    @pytest.mark.asyncio
+    async def test_lists_creates_and_deletes_aliases(self) -> None:
+        calls: list[tuple[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append((request.method, request.url.path))
+            if request.method == "GET":
+                return json_response(mock_alias_list)
+            if request.method == "POST":
+                return json_response(mock_alias, status_code=201)
+            return httpx.Response(204)
+
+        client = make_async_client(handler)
+        await client.mailboxes.list_aliases("mbx_123")
+        await client.mailboxes.create_alias("mbx_123", {"address": "sales", "domain_id": "dom_456"})
+        await client.mailboxes.delete_alias("mbx_123", "0f8fad5b-d9cb-469f-a165-70867728950e")
+
+        assert calls == [
+            ("GET", "/v1/mailboxes/mbx_123/aliases"),
+            ("POST", "/v1/mailboxes/mbx_123/aliases"),
+            ("DELETE", "/v1/mailboxes/mbx_123/aliases/0f8fad5b-d9cb-469f-a165-70867728950e"),
+        ]
 
 
 class TestFolders:
@@ -810,6 +903,19 @@ class TestRules:
 
         rules = make_client(handler).mailboxes.update_rules("mbx_123", {"rules": mock_rules["rules"]})
         assert rules["rules"][0]["id"] == "rule_123"
+
+    def test_sends_a_forward_action(self) -> None:
+        forward_rule = {
+            **mock_rules["rules"][0],
+            "actions": [{"type": "forward", "forwarding_id": "fwd_0123456789abcdefghjkmnpq"}],
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"rules": [forward_rule]}
+            return json_response({**mock_rules, "rules": [forward_rule]})
+
+        rules = make_client(handler).mailboxes.update_rules("mbx_123", {"rules": [forward_rule]})
+        assert rules["rules"][0]["actions"] == [{"type": "forward", "forwarding_id": "fwd_0123456789abcdefghjkmnpq"}]
 
     @pytest.mark.asyncio
     async def test_replaces_mailbox_rules_async(self) -> None:
@@ -916,7 +1022,7 @@ class TestInbox:
             assert str(request.url.params.get("before")) == "2026-07-20T00:00:00.000Z"
             assert str(request.url.params.get("limit")) == "10"
             assert str(request.url.params.get("has_keyword")) == "$seen"
-            return json_response(mock_inbox_messages)
+            return json_response({**mock_inbox_messages, "search_index_incomplete": True})
 
         client = make_client(handler)
         messages = client.mailboxes.list_inbox_messages(
@@ -930,6 +1036,7 @@ class TestInbox:
                 "has_keyword": "$seen",
             },
         )
+        assert messages["search_index_incomplete"] is True
         assert messages["data"][0]["id"] == "eml_123"
         assert "linear.app/invite" in messages["data"][0]["body_values"]["body_1"]["value"]
         assert messages["data"][0]["authentication_results"]["dmarc"] == "pass"
@@ -941,12 +1048,13 @@ class TestInbox:
             assert params.get("to") == "billing"
             assert params.get("subject") == "Invoice"
             assert params.get("has_attachment") == "false"
+            assert params.get("unread") == "true"
             return json_response(mock_inbox_messages)
 
         client = make_client(handler)
         messages = client.mailboxes.list_inbox_messages(
             "mbx_123",
-            {"from": "jane@example.com", "to": "billing", "subject": "Invoice", "has_attachment": False},
+            {"from": "jane@example.com", "to": "billing", "subject": "Invoice", "has_attachment": False, "unread": True},
         )
         assert messages["data"][0]["id"] == "eml_123"
 
@@ -956,12 +1064,20 @@ class TestInbox:
 
         def handler(request: httpx.Request) -> httpx.Response:
             paths.append(str(request.url))
-            return json_response(mock_inbox_messages)
+            if request.url.path.endswith("/threads"):
+                return json_response({"object": "inbox_threads", "data": [], "search_index_incomplete": True})
+            return json_response({**mock_inbox_messages, "search_index_incomplete": True})
 
         client = make_async_client(handler)
         await client.mailboxes.list_inbox_messages("mbx_123", {"subject": "Invoice", "has_attachment": True})
+        messages = await client.mailboxes.list_inbox_messages("mbx_123", {"unread": False})
+        assert messages["search_index_incomplete"] is True
+        threads = await client.mailboxes.list_inbox_threads("mbx_123", {"unread": True})
+        assert threads["search_index_incomplete"] is True
         assert paths == [
             "https://api.test.com/v1/mailboxes/mbx_123/inbox/messages?subject=Invoice&has_attachment=true",
+            "https://api.test.com/v1/mailboxes/mbx_123/inbox/messages?unread=false",
+            "https://api.test.com/v1/mailboxes/mbx_123/inbox/threads?unread=true",
         ]
 
     def test_gets_exact_message_and_uses_safe_reply_workflow(self) -> None:
@@ -977,6 +1093,7 @@ class TestInbox:
                 return json_response(
                     {
                         "object": "inbox_threads",
+                        "search_index_incomplete": True,
                         "mailbox_id": "mbx_123",
                         "data": [],
                         "summary": {
@@ -1026,6 +1143,7 @@ class TestInbox:
                     "text": "Thanks for the note.",
                     "expected_version": 7,
                     "reply_mode": "reply_all",
+                    "quote_history": True,
                 }
                 return json_response(
                     {
@@ -1048,7 +1166,7 @@ class TestInbox:
         client = make_client(handler)
         exact = client.mailboxes.get_inbox_message("mbx_123", "eml_123")
         queue = client.mailboxes.list_inbox_threads(
-            "mbx_123", {"attention_state": "needs_reply", "cursor": "opaque_cursor"}
+            "mbx_123", {"attention_state": "needs_reply", "cursor": "opaque_cursor", "unread": False}
         )
         state = client.mailboxes.update_inbox_thread_attention(
             "mbx_123",
@@ -1062,6 +1180,7 @@ class TestInbox:
                 "text": "Thanks for the note.",
                 "expected_version": 7,
                 "reply_mode": "reply_all",
+                "quote_history": True,
             },
         )
         sent = client.mailboxes.send_inbox_reply_draft(
@@ -1074,6 +1193,7 @@ class TestInbox:
         assert exact["id"] == "eml_123"
         assert exact["authentication_results"]["spam"]["scoreMilli"] == -1200
         assert queue["object"] == "inbox_threads"
+        assert queue["search_index_incomplete"] is True
         assert state["version"] == 8
         assert draft["status"] == "draft"
         assert sent["status"] == "sent"
@@ -1081,12 +1201,37 @@ class TestInbox:
             ("GET", "/v1/mailboxes/mbx_123/inbox/messages/eml_123"),
             (
                 "GET",
-                "/v1/mailboxes/mbx_123/inbox/threads?attention_state=needs_reply&cursor=opaque_cursor",
+                "/v1/mailboxes/mbx_123/inbox/threads?attention_state=needs_reply&unread=false&cursor=opaque_cursor",
             ),
             ("PATCH", "/v1/mailboxes/mbx_123/inbox/threads/thr_123"),
             ("POST", "/v1/mailboxes/mbx_123/inbox/threads/thr_123/drafts"),
             ("POST", "/v1/mailboxes/mbx_123/inbox/threads/thr_123/drafts/drf_123/send"),
         ]
+
+    def test_assigns_a_conversation_without_a_version(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "PATCH"
+            assert request.url.path == "/v1/mailboxes/mbx_123/inbox/threads/thr_123"
+            assert json.loads(request.content) == {"assigned_member_id": "mem_123"}
+            return json_response(
+                {
+                    "object": "inbox_thread_attention",
+                    "id": "thd_123",
+                    "thread_id": "thr_123",
+                    "conversation_id": "thd_123",
+                    "attention_state": "needs_reply",
+                    "version": 7,
+                    "attention_since": None,
+                    "done_at": None,
+                    "follow_up_at": None,
+                    "assigned_member_id": "mem_123",
+                }
+            )
+
+        state = make_client(handler).mailboxes.update_inbox_thread_attention(
+            "mbx_123", "thr_123", {"assigned_member_id": "mem_123"}
+        )
+        assert state["assigned_member_id"] == "mem_123"
 
     def test_lists_reads_updates_and_deletes_reply_drafts(self) -> None:
         calls: list[tuple[str, str]] = []
@@ -1162,12 +1307,13 @@ class TestInbox:
             assert request.url.path == (
                 "/v1/mailboxes/mbx_123/inbox/threads/thr_123/drafts/drf_123/send"
             )
-            assert json.loads(request.content) == {"expected_content_sha256": "b" * 64}
+            assert json.loads(request.content) == {"expected_content_sha256": "b" * 64, "archive": True}
             return json_response(
                 {
                     "object": "inbox_reply_draft_send",
                     "draft_id": "drf_123",
                     "status": "sent",
+                    "archive": "done",
                     "message": {"object": "message", "id": "msg_sent"},
                 }
             )
@@ -1177,9 +1323,11 @@ class TestInbox:
             "thr_123",
             "drf_123",
             expected_content_sha256="b" * 64,
+            archive=True,
         )
 
         assert sent["status"] == "sent"
+        assert sent["archive"] == "done"
 
     def test_preserves_legacy_reply_draft_send_without_hash(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

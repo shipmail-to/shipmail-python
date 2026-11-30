@@ -9,11 +9,22 @@ from .._pagination import AsyncPage, SyncPage
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
     from .._types.common import MethodOptions, PaginatedResponse
-    from .._types.member import Invitation, InvitationList, InviteMemberParams, ListMembersParams, Member
+    from .._types.member import (
+        Invitation,
+        InvitationList,
+        InviteMemberParams,
+        ListMembersParams,
+        Member,
+        SetMemberManageOnlyParams,
+    )
 
 
 def _member_mailbox_path(member_id: str, mailbox_id: str) -> str:
     return f"/members/{quote(member_id, safe='')}/mailboxes/{quote(mailbox_id, safe='')}"
+
+
+def _member_manage_only_path(member_id: str) -> str:
+    return f"/members/{quote(member_id, safe='')}/manage-only"
 
 
 class SyncMembers:
@@ -52,6 +63,13 @@ class SyncMembers:
     def cancel_invitation(self, id: str, options: MethodOptions | None = None) -> None:
         self._client.request(
             RequestOptions(method="DELETE", path=f"/members/invitations/{quote(id, safe='')}", method_options=options)
+        )
+
+    def set_manage_only(
+        self, member_id: str, params: SetMemberManageOnlyParams, options: MethodOptions | None = None
+    ) -> Member:
+        return self._client.request(
+            RequestOptions(method="PUT", path=_member_manage_only_path(member_id), body=params, method_options=options)
         )
 
     def grant_mailbox_access(self, member_id: str, mailbox_id: str, options: MethodOptions | None = None) -> Member:
@@ -105,6 +123,13 @@ class AsyncMembers:
     async def cancel_invitation(self, id: str, options: MethodOptions | None = None) -> None:
         await self._client.request(
             RequestOptions(method="DELETE", path=f"/members/invitations/{quote(id, safe='')}", method_options=options)
+        )
+
+    async def set_manage_only(
+        self, member_id: str, params: SetMemberManageOnlyParams, options: MethodOptions | None = None
+    ) -> Member:
+        return await self._client.request(
+            RequestOptions(method="PUT", path=_member_manage_only_path(member_id), body=params, method_options=options)
         )
 
     async def grant_mailbox_access(

@@ -8,6 +8,9 @@ class CapabilityResourceConstraints(TypedDict):
     domain_ids: list[str] | None
     audience_ids: list[str] | None
     resource_semantics: Literal["legacy-intersection", "union-v2"]
+    # True when the key holds email to outside addresses for review: a send or reply to an
+    # address outside the organization's own domains is saved as a draft instead of being sent.
+    hold_external_sends: bool
 
 
 class CapabilityOrganizationAi(TypedDict):
@@ -22,9 +25,17 @@ class CapabilityOrganization(TypedDict):
     ai: CapabilityOrganizationAi
 
 
+class CapabilityAliases(TypedDict):
+    # Aliases the organization has now, on every mailbox.
+    used: int
+    # The most the plan allows, or None when unlimited.
+    limit: int | None
+
+
 class CapabilitiesResponse(TypedDict):
     capability_version: str
     scopes: list[str]
     constraints: CapabilityResourceConstraints
     allowed_mcp_tools: list[str]
+    aliases: CapabilityAliases
     organization: CapabilityOrganization

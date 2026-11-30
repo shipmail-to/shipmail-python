@@ -16,6 +16,7 @@ mock_member = {
     "name": "Alice",
     "role": "admin",
     "mailbox_access": {"scope": "selected", "mailbox_ids": ["mbx_support"]},
+    "manage_only": False,
     "created_at": "2026-01-01T00:00:00Z",
 }
 
@@ -108,6 +109,7 @@ mock_invitation = {
     "role": "member",
     "mailbox_access": {"scope": "selected", "mailbox_ids": ["mbx_support"]},
     "newsletter_role": "editor",
+    "manage_only": False,
     "created_at": "2026-10-27T00:00:00Z",
     "expires_at": "2026-11-03T00:00:00Z",
 }
@@ -219,3 +221,44 @@ class TestAsyncMemberWrites:
             "PUT /v1/members/mem_alice/mailboxes/mbx_sales",
             "DELETE /v1/members/mem_alice/mailboxes/mbx_sales",
         ]
+
+
+class TestManageOnly:
+    def test_invites_an_admin_as_manage_only(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {
+                "email": "setup@agency.test",
+                "role": "admin",
+                "manage_only": True,
+            }
+            return json_response({**mock_invitation, "role": "admin", "manage_only": True}, status_code=201)
+
+        client = make_client(handler)
+        result = client.members.invite({"email": "setup@agency.test", "role": "admin", "manage_only": True})
+        assert result["manage_only"] is True
+
+    def test_switches_and_restores(self) -> None:
+        calls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls.append(f"{request.method} {request.url.raw_path.decode()} {request.content.decode()}")
+            return json_response(mock_member)
+
+        client = make_client(handler)
+        assert client.members.set_manage_only("mem/alice", {"manage_only": True}) == mock_member
+        client.members.set_manage_only("mem/alice", {"manage_only": False})
+        assert [call.replace(" ", "") for call in calls] == [
+            'PUT/v1/members/mem%2Falice/manage-only{"manage_only":true}',
+            'PUT/v1/members/mem%2Falice/manage-only{"manage_only":false}',
+        ]
+
+    @pytest.mark.asyncio
+    async def test_async_switches(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "PUT"
+            assert request.url.path == "/v1/members/mem_alice/manage-only"
+            assert json.loads(request.content) == {"manage_only": True}
+            return json_response(mock_member)
+
+        client = make_async_client(handler)
+        assert await client.members.set_manage_only("mem_alice", {"manage_only": True}) == mock_member

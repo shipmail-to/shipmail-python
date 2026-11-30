@@ -69,6 +69,7 @@ NewsletterRecipientReason = Literal[
     "cancelled",
     "content_in_review",
     "email_removed",
+    "condition_not_met",
     "skipped_other",
     "bounced",
     "complained",
@@ -339,6 +340,7 @@ class Newsletter(TypedDict):
     add_utm_tags: bool
     opened_count: int | None
     clicked_count: int | None
+    feed_click_count: int | None
     send_limit: int | None
     held_count: int
     subject_b: str | None

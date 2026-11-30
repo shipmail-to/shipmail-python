@@ -77,6 +77,8 @@ WEBHOOK_EVENT_TYPES = (
     "booking.created",
     "subscriber.added",
     "newsletter.sent",
+    "newsletter_flow.run_finished",
+    "newsletter_flow.run_stopped",
     "newsletter.recipient.bounced",
     "newsletter.recipient.complained",
     "newsletter.recipient.unsubscribed",
@@ -113,6 +115,8 @@ WebhookEventType = Literal[
     "booking.created",
     "subscriber.added",
     "newsletter.sent",
+    "newsletter_flow.run_finished",
+    "newsletter_flow.run_stopped",
     "newsletter.recipient.bounced",
     "newsletter.recipient.complained",
     "newsletter.recipient.unsubscribed",
@@ -152,6 +156,8 @@ WebhookDeliveryEventType = Literal[
     "booking.created",
     "subscriber.added",
     "newsletter.sent",
+    "newsletter_flow.run_finished",
+    "newsletter_flow.run_stopped",
     "newsletter.recipient.bounced",
     "newsletter.recipient.complained",
     "newsletter.recipient.unsubscribed",
@@ -213,6 +219,10 @@ class ErrorLimit(TypedDict):
 class ApiErrorInfo(TypedDict, total=False):
     type: str
     message: str
+    # A stable code for this refusal, when the server gives one. For example
+    # external_send_requires_review on an authorization_error when the API key
+    # holds email to outside addresses for review.
+    code: str
     request_id: str
     details: list[ApiErrorDetail]
     retry_after: float
