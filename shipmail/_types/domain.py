@@ -188,3 +188,10 @@ class DomainRegistrationInfo(TypedDict):
 
 class DomainSearchResponse(TypedDict):
     results: list[DomainSearchResult]
+
+
+DomainLogoContentType = Literal["image/png", "image/jpeg"]
+
+
+class DomainLogo(TypedDict):
+    url: str

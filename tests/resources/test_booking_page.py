@@ -37,6 +37,7 @@ mock_page = {
     "max_bookings_per_day": None,
     "max_bookings_per_week": None,
     "reminder_minutes_before": None,
+    "reminders_minutes_before": [],
     "follow_up_minutes_after": None,
     "follow_up_message": None,
     "created_at": "2026-01-01T00:00:00Z",

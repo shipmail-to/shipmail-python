@@ -83,7 +83,10 @@ class BookingPage(TypedDict):
     date_overrides: list[BookingPageDateOverride]
     max_bookings_per_day: int | None
     max_bookings_per_week: int | None
+    # Returns the largest preset at or below the first offset, with a minimum of 15 minutes.
+    # None when reminders are off.
     reminder_minutes_before: BookingPageReminderMinutes | None
+    reminders_minutes_before: list[int]
     follow_up_minutes_after: BookingPageFollowUpMinutes | None
     follow_up_message: str | None
     created_at: str
@@ -131,7 +134,7 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
     max_bookings_per_day: int | None
     max_bookings_per_week: int | None
     # Email the person who booked before the start or after the end. None turns it off.
-    reminder_minutes_before: BookingPageReminderMinutes | None
+    reminder_minutes_before: BookingPageReminderMinutes | list[int] | None
     follow_up_minutes_after: BookingPageFollowUpMinutes | None
     # Up to 2000 characters. Required when "follow_up_minutes_after" is set.
     follow_up_message: str | None
@@ -167,7 +170,7 @@ class UpdateBookingPageParams(TypedDict, total=False):
     max_bookings_per_day: int | None
     max_bookings_per_week: int | None
     # Email the person who booked before the start or after the end. None turns it off.
-    reminder_minutes_before: BookingPageReminderMinutes | None
+    reminder_minutes_before: BookingPageReminderMinutes | list[int] | None
     follow_up_minutes_after: BookingPageFollowUpMinutes | None
     # Up to 2000 characters. Required when "follow_up_minutes_after" is set.
     follow_up_message: str | None

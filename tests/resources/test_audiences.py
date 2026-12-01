@@ -576,3 +576,40 @@ class TestAsyncAudienceFeeds:
                 },
             ),
         ]
+
+
+@pytest.mark.asyncio
+async def test_newsletter_design_sync_and_async() -> None:
+    from pathlib import Path
+
+    fixture = Path(__file__).resolve().parents[1] / "fixtures" / "newsletter-design.json"
+    design = json.loads(fixture.read_text())
+    payload = {
+        "object": "newsletter_design",
+        "audience_id": "aud_123",
+        "draft": design,
+        "published": None,
+        "published_version_id": None,
+    }
+    requests: list[tuple[str, str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+        return json_response(payload)
+
+    with make_client(handler) as client:
+        assert client.audiences.get_design("aud_123") == payload
+        assert client.audiences.update_design("aud_123", design) == payload
+        assert client.audiences.publish_design("aud_123", design) == payload
+        client.newsletters.preview("nws_123", {"design": design})
+    async with make_async_client(handler) as async_client:
+        assert await async_client.audiences.get_design("aud_123") == payload
+        assert await async_client.audiences.update_design("aud_123", design) == payload
+        assert await async_client.audiences.publish_design("aud_123", design) == payload
+        await async_client.newsletters.preview("nws_123", {"design": design})
+    assert requests == [
+        ("GET", "/v1/audiences/aud_123/design", None),
+        ("PUT", "/v1/audiences/aud_123/design", design),
+        ("POST", "/v1/audiences/aud_123/design/publish", {"expected_draft": design}),
+        ("POST", "/v1/newsletters/nws_123/preview", {"design": design}),
+    ] * 2

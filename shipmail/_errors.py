@@ -109,6 +109,7 @@ class ValidationError(ShipmailError):
         details: list[ApiErrorDetail] | None = None,
         reason: str | None = None,
         action_url: str | None = None,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -118,6 +119,7 @@ class ValidationError(ShipmailError):
             retryable=False,
             reason=reason,
             action_url=action_url,
+            code=code,
         )
         self.details = details
 
@@ -310,6 +312,7 @@ def map_error_from_response(
             details=details,
             reason=reason,
             action_url=action_url,
+            code=code,
         )
     if error_type == "not_found":
         return NotFoundError(message, rid)

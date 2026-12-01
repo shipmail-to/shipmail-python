@@ -357,7 +357,7 @@ class SyncNewsletters:
     ) -> NewsletterPreview:
         """Render the issue exactly as a send delivers it, as a sample reader or, with
         preview_as {"type": "subscriber", "subscriber_id": ...}, as one reader a send would
-        reach (needs the audiences:read scope too)."""
+        reach (needs the audiences:read scope too). Pass design to preview a proposal without saving it."""
         return self._client.request(
             RequestOptions(
                 method="POST", path=f"{_newsletter(id)}/preview", body=params or {}, method_options=options
@@ -690,7 +690,7 @@ class AsyncNewsletters:
     ) -> NewsletterPreview:
         """Render the issue exactly as a send delivers it, as a sample reader or, with
         preview_as {"type": "subscriber", "subscriber_id": ...}, as one reader a send would
-        reach (needs the audiences:read scope too)."""
+        reach (needs the audiences:read scope too). Pass design to preview a proposal without saving it."""
         return await self._client.request(
             RequestOptions(
                 method="POST", path=f"{_newsletter(id)}/preview", body=params or {}, method_options=options

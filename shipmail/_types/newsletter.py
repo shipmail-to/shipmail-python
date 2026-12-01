@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal, TypedDict
 
 from .common import PaginatedResponse, PaginationParams
+from .newsletter_design import NewsletterDesign
 
 NewsletterStatus = Literal[
     "draft",
@@ -40,7 +41,7 @@ NewsletterAssetContentType = Literal[
 ]
 NewsletterUrlSource = Literal["href", "image_src", "video_href", "text"]
 NewsletterChangelogTone = Literal["concise", "friendly", "technical"]
-NewsletterCalloutVariant = Literal["accent", "info", "warning", "success"]
+NewsletterCalloutVariant = Literal["accent", "info", "warning", "success", "surface"]
 NewsletterColumnRatio = Literal["50-50", "33-67", "67-33"]
 NewsletterColumnImageFit = Literal["natural", "contain", "cover"]
 NewsletterButtonAlign = Literal["left", "center", "right"]
@@ -205,6 +206,7 @@ class NewsletterButtonBlockRequired(NewsletterBlockConditions):
 
 
 class NewsletterButtonBlock(NewsletterButtonBlockRequired, total=False):
+    color_role: Literal["accent", "text"]
     align: NewsletterButtonAlign
 
 
@@ -443,6 +445,7 @@ NewsletterPreviewAs = NewsletterPreviewAsSample | NewsletterPreviewAsSubscriber
 
 class PreviewNewsletterParams(TypedDict, total=False):
     # Defaults to {"type": "sample"}.
+    design: NewsletterDesign
     preview_as: NewsletterPreviewAs
 
 

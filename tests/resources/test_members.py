@@ -6,7 +6,7 @@ from typing import get_args
 import httpx
 import pytest
 
-from shipmail import MemberRole
+from shipmail import MemberInvitationErrorCode, MemberRole, ValidationError
 from tests.conftest import json_response, make_async_client, make_client
 
 mock_member = {
@@ -104,6 +104,8 @@ class TestAsyncMembers:
 
 mock_invitation = {
     "object": "invitation",
+    "status": "pending",
+    "claim": None,
     "id": "inv_bob",
     "email": "bob@acme.com",
     "role": "member",
@@ -158,6 +160,24 @@ class TestInvitations:
 
         client = make_client(handler)
         assert client.members.cancel_invitation("inv/bob") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", get_args(MemberInvitationErrorCode))
+async def test_invitation_validation_code_reaches_both_clients(code: MemberInvitationErrorCode) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/members/invitations"
+        return json_response(
+            {"error": {"type": "validation_error", "code": code, "message": "Refused."}},
+            status_code=422,
+        )
+
+    with pytest.raises(ValidationError) as sync_error:
+        make_client(handler).members.invite({"email": "bob@acme.com", "role": "member"})
+    with pytest.raises(ValidationError) as async_error:
+        await make_async_client(handler).members.invite({"email": "bob@acme.com", "role": "member"})
+
+    assert sync_error.value.code == async_error.value.code == code
 
 
 class TestMailboxAccess:
@@ -221,6 +241,28 @@ class TestAsyncMemberWrites:
             "PUT /v1/members/mem_alice/mailboxes/mbx_sales",
             "DELETE /v1/members/mem_alice/mailboxes/mbx_sales",
         ]
+
+
+@pytest.mark.asyncio
+async def test_reviews_invitation_claims_with_sync_and_async_clients() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.content == b""
+        calls.append(request.url.raw_path.decode())
+        return httpx.Response(204)
+
+    sync_members = make_client(handler).members
+    async_members = make_async_client(handler).members
+    assert sync_members.approve_invitation("inv/bob") is None
+    assert sync_members.reject_invitation("inv/lee") is None
+    assert await async_members.approve_invitation("inv/bob") is None
+    assert await async_members.reject_invitation("inv/lee") is None
+    assert calls == [
+        "/v1/members/invitations/inv%2Fbob/approve",
+        "/v1/members/invitations/inv%2Flee/reject",
+    ] * 2
 
 
 class TestManageOnly:

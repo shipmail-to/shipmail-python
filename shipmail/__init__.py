@@ -343,6 +343,7 @@ from ._types import (
     Member,
     MemberMailboxAccess,
     MemberMailboxAccessScope,
+    MemberInvitationErrorCode,
     MemberRole,
     SetMemberManageOnlyParams,
     MergeFields,
@@ -547,6 +548,11 @@ from ._webhook import verify_webhook
 
 from ._types.docs import DocsSearchResponse, DocsSearchResult
 
+from ._types.newsletter_design import NewsletterDesign, NewsletterDesignState, PublishAudienceDesignBody
+
+from ._types.booking import Booking, BookingAnswer, BookingList, BookingStatus, ListBookingsParams
+from ._types.domain import DomainLogo, DomainLogoContentType
+
 __all__ = [
     "Automation",
     "AutomationAction",
@@ -735,6 +741,13 @@ __all__ = [
     "DeleteCalendarEventParams",
     "GetCalendarEventParams",
     "ListBookingLinksParams",
+    "Booking",
+    "BookingAnswer",
+    "BookingList",
+    "BookingStatus",
+    "DomainLogo",
+    "DomainLogoContentType",
+    "ListBookingsParams",
     "ListBookingPagesParams",
     "BookingSettings",
     "BookingSettingsValues",
@@ -934,6 +947,7 @@ __all__ = [
     "Member",
     "MemberMailboxAccess",
     "MemberMailboxAccessScope",
+    "MemberInvitationErrorCode",
     "MemberRole",
     "SetMemberManageOnlyParams",
     "HeldMessage",
@@ -964,6 +978,9 @@ __all__ = [
     "NewsletterButtonBlock",
     "NewsletterCalloutBlock",
     "NewsletterCalloutVariant",
+    "NewsletterDesign",
+    "NewsletterDesignState",
+    "PublishAudienceDesignBody",
     "NewsletterChangelogEntry",
     "NewsletterChangelogMedia",
     "NewsletterChangelogTone",

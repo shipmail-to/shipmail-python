@@ -296,6 +296,7 @@ from .member import (
     Member,
     MemberMailboxAccess,
     MemberMailboxAccessScope,
+    MemberInvitationErrorCode,
     MemberRole,
     SetMemberManageOnlyParams,
 )
@@ -592,6 +593,11 @@ from .welcome_sequence import (
 
 from .docs import DocsSearchResponse, DocsSearchResult
 
+from .newsletter_design import NewsletterDesign, NewsletterDesignState, PublishAudienceDesignBody
+
+from .booking import Booking, BookingAnswer, BookingList, BookingStatus, ListBookingsParams
+from .domain import DomainLogo, DomainLogoContentType
+
 __all__ = [
     "is_held_message",
     "is_message_batch_item_error",
@@ -744,6 +750,13 @@ __all__ = [
     "ConferencingProviderId",
     "CreateBookingPageParams",
     "GetBookingPageSlotsParams",
+    "Booking",
+    "BookingAnswer",
+    "BookingList",
+    "BookingStatus",
+    "DomainLogo",
+    "DomainLogoContentType",
+    "ListBookingsParams",
     "ListBookingPagesParams",
     "UpdateBookingPageParams",
     "CalendarAvailability",
@@ -967,6 +980,7 @@ __all__ = [
     "Member",
     "MemberMailboxAccess",
     "MemberMailboxAccessScope",
+    "MemberInvitationErrorCode",
     "MemberRole",
     "SetMemberManageOnlyParams",
     "MoveInboxMessageParams",
@@ -997,6 +1011,9 @@ __all__ = [
     "NewsletterButtonBlock",
     "NewsletterCalloutBlock",
     "NewsletterCalloutVariant",
+    "NewsletterDesign",
+    "NewsletterDesignState",
+    "PublishAudienceDesignBody",
     "NewsletterChangelogEntry",
     "NewsletterChangelogMedia",
     "NewsletterChangelogTone",

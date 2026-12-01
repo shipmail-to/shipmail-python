@@ -35,10 +35,18 @@ class SetMemberManageOnlyParams(TypedDict):
 ListMembersParams = PaginationParams
 
 InvitationRole = Literal["admin", "member"]
+MemberInvitationErrorCode = Literal["invite_no_mailbox"]
+
+
+class _InvitationClaim(TypedDict):
+    email: str
+    claimed_at: str
 
 
 class Invitation(TypedDict):
     object: Literal["invitation"]
+    status: Literal["pending", "awaiting_approval", "expired"]
+    claim: _InvitationClaim | None
     id: str
     email: str
     role: InvitationRole

@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 
 class SyncScheduledMessages:
+    """Manage sends within the caller’s mailbox access and the credential’s limits."""
+
     def __init__(self, client: Shipmail) -> None:
         self._client = client
 
@@ -74,6 +76,8 @@ class SyncScheduledMessages:
 
 
 class AsyncScheduledMessages:
+    """Manage sends within the caller’s mailbox access and the credential’s limits."""
+
     def __init__(self, client: AsyncShipmail) -> None:
         self._client = client
 

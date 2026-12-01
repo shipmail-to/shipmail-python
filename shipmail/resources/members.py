@@ -56,6 +56,7 @@ class SyncMembers:
         return self._client.request(RequestOptions(method="GET", path="/members/invitations", method_options=options))
 
     def invite(self, params: InviteMemberParams, options: MethodOptions | None = None) -> Invitation:
+        """Work-address refusals carry a MemberInvitationErrorCode on ValidationError.code."""
         return self._client.request(
             RequestOptions(method="POST", path="/members/invitations", body=params, method_options=options)
         )
@@ -63,6 +64,16 @@ class SyncMembers:
     def cancel_invitation(self, id: str, options: MethodOptions | None = None) -> None:
         self._client.request(
             RequestOptions(method="DELETE", path=f"/members/invitations/{quote(id, safe='')}", method_options=options)
+        )
+
+    def approve_invitation(self, id: str, options: MethodOptions | None = None) -> None:
+        self._client.request(
+            RequestOptions(method="POST", path=f"/members/invitations/{quote(id, safe='')}/approve", method_options=options)
+        )
+
+    def reject_invitation(self, id: str, options: MethodOptions | None = None) -> None:
+        self._client.request(
+            RequestOptions(method="POST", path=f"/members/invitations/{quote(id, safe='')}/reject", method_options=options)
         )
 
     def set_manage_only(
@@ -116,6 +127,7 @@ class AsyncMembers:
         )
 
     async def invite(self, params: InviteMemberParams, options: MethodOptions | None = None) -> Invitation:
+        """Work-address refusals carry a MemberInvitationErrorCode on ValidationError.code."""
         return await self._client.request(
             RequestOptions(method="POST", path="/members/invitations", body=params, method_options=options)
         )
@@ -123,6 +135,16 @@ class AsyncMembers:
     async def cancel_invitation(self, id: str, options: MethodOptions | None = None) -> None:
         await self._client.request(
             RequestOptions(method="DELETE", path=f"/members/invitations/{quote(id, safe='')}", method_options=options)
+        )
+
+    async def approve_invitation(self, id: str, options: MethodOptions | None = None) -> None:
+        await self._client.request(
+            RequestOptions(method="POST", path=f"/members/invitations/{quote(id, safe='')}/approve", method_options=options)
+        )
+
+    async def reject_invitation(self, id: str, options: MethodOptions | None = None) -> None:
+        await self._client.request(
+            RequestOptions(method="POST", path=f"/members/invitations/{quote(id, safe='')}/reject", method_options=options)
         )
 
     async def set_manage_only(

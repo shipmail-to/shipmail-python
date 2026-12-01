@@ -22,6 +22,7 @@ from .resources.audiences import AsyncAudiences, SyncAudiences
 from .resources.automations import AsyncAutomations, SyncAutomations
 from .resources.booking_link import AsyncBookingLinks, SyncBookingLinks
 from .resources.booking_page import AsyncBookingPages, SyncBookingPages
+from .resources.bookings import AsyncBookings, SyncBookings
 from .resources.booking_settings import AsyncBookingSettings, SyncBookingSettings
 from .resources.calendar import AsyncCalendar, SyncCalendar
 from .resources.capabilities import AsyncCapabilities, SyncCapabilities
@@ -80,6 +81,7 @@ class Shipmail(BaseClient):
     automations: SyncAutomations
     booking_links: SyncBookingLinks
     booking_pages: SyncBookingPages
+    bookings: SyncBookings
     booking_settings: SyncBookingSettings
     calendar: SyncCalendar
     capabilities: SyncCapabilities
@@ -128,6 +130,7 @@ class Shipmail(BaseClient):
         self.automations = SyncAutomations(self)
         self.booking_links = SyncBookingLinks(self)
         self.booking_pages = SyncBookingPages(self)
+        self.bookings = SyncBookings(self)
         self.booking_settings = SyncBookingSettings(self)
         self.calendar = SyncCalendar(self)
         self.capabilities = SyncCapabilities(self)
@@ -269,6 +272,7 @@ class AsyncShipmail(BaseClient):
     automations: AsyncAutomations
     booking_links: AsyncBookingLinks
     booking_pages: AsyncBookingPages
+    bookings: AsyncBookings
     booking_settings: AsyncBookingSettings
     calendar: AsyncCalendar
     capabilities: AsyncCapabilities
@@ -317,6 +321,7 @@ class AsyncShipmail(BaseClient):
         self.automations = AsyncAutomations(self)
         self.booking_links = AsyncBookingLinks(self)
         self.booking_pages = AsyncBookingPages(self)
+        self.bookings = AsyncBookings(self)
         self.booking_settings = AsyncBookingSettings(self)
         self.calendar = AsyncCalendar(self)
         self.capabilities = AsyncCapabilities(self)

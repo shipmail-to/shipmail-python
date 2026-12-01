@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         UpdateSubscriberParams,
     )
     from .._types.common import MethodOptions, PaginatedResponse
+    from .._types.newsletter_design import NewsletterDesign, NewsletterDesignState, PublishAudienceDesignBody
     from .._types.segment import (
         CreateSegmentParams,
         ListSegmentsResponse,
@@ -372,6 +373,31 @@ class SyncAudiences:
     def list_auto_paginating(self, *, limit: int | None = None) -> SyncPage[Audience]:
         return SyncPage(self._client, "/audiences", {"limit": limit})
 
+    def get_design(self, id: str, options: MethodOptions | None = None) -> NewsletterDesignState:
+        return self._client.request(
+            RequestOptions(method="GET", path=f"/audiences/{quote(id, safe='')}/design", method_options=options)
+        )
+
+    def update_design(
+        self, id: str, design: NewsletterDesign, options: MethodOptions | None = None
+    ) -> NewsletterDesignState:
+        return self._client.request(
+            RequestOptions(method="PUT", path=f"/audiences/{quote(id, safe='')}/design", body=design, method_options=options)
+        )
+
+    def publish_design(
+        self, id: str, expected_draft: NewsletterDesign, options: MethodOptions | None = None
+    ) -> NewsletterDesignState:
+        body: PublishAudienceDesignBody = {"expected_draft": expected_draft}
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/audiences/{quote(id, safe='')}/design/publish",
+                body=body,
+                method_options=options,
+            )
+        )
+
     def get(self, id: str, options: MethodOptions | None = None) -> Audience:
         return self._client.request(
             RequestOptions(method="GET", path=f"/audiences/{quote(id, safe='')}", method_options=options)
@@ -687,6 +713,31 @@ class AsyncAudiences:
 
     def list_auto_paginating(self, *, limit: int | None = None) -> AsyncPage[Audience]:
         return AsyncPage(self._client, "/audiences", {"limit": limit})
+
+    async def get_design(self, id: str, options: MethodOptions | None = None) -> NewsletterDesignState:
+        return await self._client.request(
+            RequestOptions(method="GET", path=f"/audiences/{quote(id, safe='')}/design", method_options=options)
+        )
+
+    async def update_design(
+        self, id: str, design: NewsletterDesign, options: MethodOptions | None = None
+    ) -> NewsletterDesignState:
+        return await self._client.request(
+            RequestOptions(method="PUT", path=f"/audiences/{quote(id, safe='')}/design", body=design, method_options=options)
+        )
+
+    async def publish_design(
+        self, id: str, expected_draft: NewsletterDesign, options: MethodOptions | None = None
+    ) -> NewsletterDesignState:
+        body: PublishAudienceDesignBody = {"expected_draft": expected_draft}
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/audiences/{quote(id, safe='')}/design/publish",
+                body=body,
+                method_options=options,
+            )
+        )
 
     async def get(self, id: str, options: MethodOptions | None = None) -> Audience:
         return await self._client.request(

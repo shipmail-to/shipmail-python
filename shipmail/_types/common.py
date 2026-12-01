@@ -75,6 +75,8 @@ WEBHOOK_EVENT_TYPES = (
     "calendar.event_cancelled",
     "calendar.rsvp_updated",
     "booking.created",
+    "booking.cancelled",
+    "booking.rescheduled",
     "subscriber.added",
     "newsletter.sent",
     "newsletter_flow.run_finished",
@@ -113,6 +115,8 @@ WebhookEventType = Literal[
     "calendar.event_cancelled",
     "calendar.rsvp_updated",
     "booking.created",
+    "booking.cancelled",
+    "booking.rescheduled",
     "subscriber.added",
     "newsletter.sent",
     "newsletter_flow.run_finished",
@@ -154,6 +158,8 @@ WebhookDeliveryEventType = Literal[
     "calendar.event_cancelled",
     "calendar.rsvp_updated",
     "booking.created",
+    "booking.cancelled",
+    "booking.rescheduled",
     "subscriber.added",
     "newsletter.sent",
     "newsletter_flow.run_finished",
@@ -202,6 +208,7 @@ class _ApiErrorDetailRequired(TypedDict):
 
 class ApiErrorDetail(_ApiErrorDetailRequired, total=False):
     code: str
+    params: dict[str, str | int | float | bool]
 
 
 class ErrorLimit(TypedDict):
@@ -221,7 +228,7 @@ class ApiErrorInfo(TypedDict, total=False):
     message: str
     # A stable code for this refusal, when the server gives one. For example
     # external_send_requires_review on an authorization_error when the API key
-    # holds email to outside addresses for review.
+    # holds email to outside addresses for review. Member invitations can carry a MemberInvitationErrorCode.
     code: str
     request_id: str
     details: list[ApiErrorDetail]
