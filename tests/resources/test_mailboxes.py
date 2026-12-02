@@ -294,6 +294,7 @@ mock_inbox_messages = {
             "category": "human",
             "out_of_office_until": None,
             "mentioned_contacts": None,
+            "verification_code": "482913",
         }
     ],
     "pagination": {"limit": 10, "total": 1, "has_more": False, "next_cursor": None},
@@ -363,6 +364,7 @@ mock_inbox_thread = {
             "category": "human",
             "out_of_office_until": None,
             "mentioned_contacts": None,
+            "verification_code": None,
         }
     ],
 }

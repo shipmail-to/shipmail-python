@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .._types.organization import (
         OrganizationAccess,
         OrganizationAiSettings,
+        OrganizationList,
         OrganizationSettings,
         UpdateOrganizationAiSettingsParams,
         UpdateOrganizationParams,
@@ -19,6 +20,16 @@ if TYPE_CHECKING:
 class SyncOrganization:
     def __init__(self, client: Shipmail) -> None:
         self._client = client
+
+    def list(self, options: MethodOptions | None = None) -> OrganizationList:
+        """The organizations this credential reaches, with the role of the person it acts for.
+
+        An OAuth connection may call it without X-Shipmail-Organization even when it covers
+        several. An API key gets its own organization.
+        """
+        return self._client.request(
+            RequestOptions(method="GET", path="/organizations", method_options=options)
+        )
 
     def access(self, options: MethodOptions | None = None) -> OrganizationAccess:
         """Whether the organization can create mailboxes now, with its plan, trial and capacity.
@@ -69,6 +80,16 @@ class SyncOrganization:
 class AsyncOrganization:
     def __init__(self, client: AsyncShipmail) -> None:
         self._client = client
+
+    async def list(self, options: MethodOptions | None = None) -> OrganizationList:
+        """The organizations this credential reaches, with the role of the person it acts for.
+
+        An OAuth connection may call it without X-Shipmail-Organization even when it covers
+        several. An API key gets its own organization.
+        """
+        return await self._client.request(
+            RequestOptions(method="GET", path="/organizations", method_options=options)
+        )
 
     async def access(self, options: MethodOptions | None = None) -> OrganizationAccess:
         """Whether the organization can create mailboxes now, with its plan, trial and capacity.

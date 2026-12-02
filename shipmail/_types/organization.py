@@ -3,6 +3,20 @@ from __future__ import annotations
 from typing import Literal, TypedDict
 
 
+class ReachableOrganization(TypedDict):
+    # Send it as X-Shipmail-Organization on an OAuth connection with several organizations.
+    id: str
+    name: str
+    # Role of the person the credential acts for: who approved the OAuth connection or created the
+    # API key. None when that person is not a member.
+    role: Literal["owner", "super_admin", "admin", "member"] | None
+
+
+class OrganizationList(TypedDict):
+    object: Literal["list"]
+    data: list[ReachableOrganization]
+
+
 class OrganizationAccessOrganization(TypedDict):
     id: str
     name: str

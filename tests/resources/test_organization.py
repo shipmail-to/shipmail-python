@@ -34,6 +34,30 @@ class TestAccess:
         assert await make_async_client(handler).organization.access() == ACCESS
 
 
+ORGANIZATIONS = {
+    "object": "list",
+    "data": [
+        {"id": "org_1", "name": "Acme", "role": "owner"},
+        {"id": "org_2", "name": "Beta", "role": None},
+    ],
+}
+
+
+def list_handler(request: httpx.Request) -> httpx.Response:
+    assert request.method == "GET"
+    assert request.url.path == "/v1/organizations"
+    return json_response(ORGANIZATIONS)
+
+
+class TestList:
+    def test_returns_organizations(self) -> None:
+        assert make_client(list_handler).organization.list() == ORGANIZATIONS
+
+    @pytest.mark.asyncio
+    async def test_returns_organizations_async(self) -> None:
+        assert await make_async_client(list_handler).organization.list() == ORGANIZATIONS
+
+
 ORGANIZATION = {
     "object": "organization",
     "id": "org_1",

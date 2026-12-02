@@ -365,6 +365,9 @@ InboxFullMessage = TypedDict(
         # For out_of_office and auto_reply mail, up to 5 addresses the reply names, without the
         # sender, the receiving mailbox and your own domains. None for any other category.
         "mentioned_contacts": list[InboxMentionedContact] | None,
+        # The sign-in, verification or one-time code the message carries, such as "482913". None
+        # when there is none, for drafts, for a message in Junk and while the message is held.
+        "verification_code": str | None,
         "security": InboxMessageSecurity,
     },
 )
