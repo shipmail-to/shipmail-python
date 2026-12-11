@@ -228,7 +228,9 @@ class ApiErrorInfo(TypedDict, total=False):
     message: str
     # A stable code for this refusal, when the server gives one. For example
     # external_send_requires_review on an authorization_error when the API key
-    # holds email to outside addresses for review. Member invitations can carry a MemberInvitationErrorCode.
+    # holds email to outside addresses for review, or insufficient_scope on an
+    # authorization_error when the credential lacks the scope the endpoint needs.
+    # Member invitations can carry a MemberInvitationErrorCode.
     code: str
     request_id: str
     details: list[ApiErrorDetail]

@@ -92,7 +92,14 @@ class _MailboxRuleActionForward(TypedDict):
     forwarding_id: str
 
 
-MailboxRuleAction = _MailboxRuleActionMove | _MailboxRuleActionFlag | _MailboxRuleActionForward
+class _MailboxRuleActionAssign(TypedDict):
+    type: Literal["assign"]
+    member_id: str
+
+
+MailboxRuleAction = (
+    _MailboxRuleActionMove | _MailboxRuleActionFlag | _MailboxRuleActionForward | _MailboxRuleActionAssign
+)
 
 
 class MailboxRule(TypedDict):
@@ -939,6 +946,8 @@ MailboxImportStatus = Literal[
     "running",
     "paused_throttle",
     "paused_quota",
+    "syncing",
+    "paused_auth",
     "completed",
     "failed",
     "cancelled",
@@ -1043,6 +1052,9 @@ class _MailboxImportRequired(TypedDict):
     status_detail: str | None
     error: str | None
     resume_at: str | None
+    # Shipmail checks the source for new mail every 15 minutes after the first import.
+    keep_fetching: bool
+    last_sync_at: str | None
     counts: MailboxImportCounts
     bytes: MailboxImportBytes
     created_at: str
@@ -1077,6 +1089,8 @@ class _MailboxImportImapSourceRequired(TypedDict):
 class MailboxImportImapSource(_MailboxImportImapSourceRequired, total=False):
     host: str
     port: int
+    # Keep fetching new mail after the import, until stop_import_sync.
+    keep_fetching: bool
 
 
 class MailboxImportFileSource(TypedDict):

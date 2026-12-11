@@ -785,6 +785,17 @@ class SyncMailboxes:
             )
         )
 
+    def stop_import_sync(
+        self, id: str, import_id: str, options: MethodOptions | None = None
+    ) -> MailboxImport:
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/mailboxes/{quote(id, safe='')}/imports/{quote(import_id, safe='')}/stop",
+                method_options=options,
+            )
+        )
+
     def resume_import(
         self, id: str, import_id: str, options: MethodOptions | None = None
     ) -> MailboxImport:
@@ -1564,6 +1575,17 @@ class AsyncMailboxes:
             RequestOptions(
                 method="POST",
                 path=f"/mailboxes/{quote(id, safe='')}/imports/{quote(import_id, safe='')}/cancel",
+                method_options=options,
+            )
+        )
+
+    async def stop_import_sync(
+        self, id: str, import_id: str, options: MethodOptions | None = None
+    ) -> MailboxImport:
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/mailboxes/{quote(id, safe='')}/imports/{quote(import_id, safe='')}/stop",
                 method_options=options,
             )
         )

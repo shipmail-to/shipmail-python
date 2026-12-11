@@ -18,8 +18,17 @@ class NewsletterFlowHrefMatch(TypedDict):
     value: str
 
 
-class _NewsletterFlowSimpleTrigger(TypedDict):
-    kind: Literal["subscribed", "api"]
+class _NewsletterFlowSubscribedTriggerRequired(TypedDict):
+    kind: Literal["subscribed"]
+
+
+class _NewsletterFlowSubscribedTrigger(_NewsletterFlowSubscribedTriggerRequired, total=False):
+    source: str | None
+    """Only readers who sign up with this source start the flow. Absent or None: every signup."""
+
+
+class _NewsletterFlowApiTrigger(TypedDict):
+    kind: Literal["api"]
 
 
 class _NewsletterFlowLinkTrigger(TypedDict):
@@ -28,7 +37,9 @@ class _NewsletterFlowLinkTrigger(TypedDict):
     href: NewsletterFlowHrefMatch
 
 
-NewsletterFlowTrigger = Union[_NewsletterFlowSimpleTrigger, _NewsletterFlowLinkTrigger]
+NewsletterFlowTrigger = Union[
+    _NewsletterFlowSubscribedTrigger, _NewsletterFlowApiTrigger, _NewsletterFlowLinkTrigger
+]
 
 
 class _NewsletterFlowClickedConditionRequired(TypedDict):
@@ -94,12 +105,23 @@ class _NewsletterFlowConditionStep(_NewsletterFlowConditionStepThen):
     no: str | None
 
 
+class _NewsletterFlowSetFieldStep(TypedDict):
+    kind: Literal["set_field"]
+    key: str
+    value: str | None
+    next: str | None
+
+
 class _NewsletterFlowExitStep(TypedDict):
     kind: Literal["exit"]
 
 
 NewsletterFlowStep = Union[
-    _NewsletterFlowEmailStep, _NewsletterFlowWaitStep, _NewsletterFlowConditionStep, _NewsletterFlowExitStep,
+    _NewsletterFlowEmailStep,
+    _NewsletterFlowWaitStep,
+    _NewsletterFlowConditionStep,
+    _NewsletterFlowSetFieldStep,
+    _NewsletterFlowExitStep,
 ]
 
 

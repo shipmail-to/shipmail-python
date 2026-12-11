@@ -38,6 +38,7 @@ mock_event = {
     "attendees": [{"email": "guest@example.com", "name": "Guest", "status": "needs-action"}],
     "created_at": None,
     "updated_at": None,
+    "read_only": False,
 }
 
 mock_mutation_event = {
@@ -228,3 +229,60 @@ class TestAvailability:
         )
         assert result["object"] == "calendar_availability"
         assert len(result["slots"]) == 1
+
+
+mock_calendars = {
+    "data": [
+        {
+            "object": "calendar",
+            "id": "b",
+            "kind": "mailbox",
+            "mailbox": ADDRESS,
+            "name": "Calendar",
+            "color": None,
+            "is_default": True,
+            "read_only": False,
+        },
+        {
+            "object": "calendar",
+            "id": "xcal_0000000000000000000000aa",
+            "kind": "subscription",
+            "mailbox": ADDRESS,
+            "name": "Family",
+            "color": "teal",
+            "is_default": False,
+            "read_only": True,
+            "blocks_time": True,
+            "shows_titles": False,
+            "status": "active",
+            "events_ready": True,
+            "last_synced_at": "2026-12-01T10:00:00.000Z",
+            "sync_failing": False,
+        },
+    ]
+}
+
+
+class TestListCalendars:
+    def test_sends_get_calendars_with_mailbox(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "GET"
+            assert request.url.path == "/v1/calendar/calendars"
+            assert request.url.params.get("mailbox") == ADDRESS
+            return json_response(mock_calendars)
+
+        client = make_client(handler)
+        result = client.calendar.list_calendars({"mailbox": ADDRESS})
+        assert [calendar["kind"] for calendar in result["data"]] == ["mailbox", "subscription"]
+
+    @pytest.mark.asyncio
+    async def test_sends_get_calendars_async(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/calendar/calendars"
+            assert request.url.params.get("mailbox") == ADDRESS
+            return json_response(mock_calendars)
+
+        client = make_async_client(handler)
+        result = await client.calendar.list_calendars({"mailbox": ADDRESS})
+        assert result["data"][1]["read_only"] is True
+

@@ -338,6 +338,8 @@ class Newsletter(TypedDict):
     view_in_browser: bool
     feed_entry_url: str | None
     styling_mode: NewsletterStylingMode
+    # Listed as Atom categories in the audience's feed and as topics on its newsletter website.
+    topics: list[str]
     track_engagement: bool
     add_utm_tags: bool
     opened_count: int | None
@@ -509,6 +511,8 @@ class CreateNewsletterParams(_CreateNewsletterRequired, total=False):
     subject_b: str | None
     subject_test_percent: int | None
     subject_test_hours: int | None
+    # Up to 5 topics of 1 to 40 characters, each an Atom category in the audience's feed.
+    topics: list[str]
 
 
 class UpdateNewsletterParams(TypedDict, total=False):
@@ -532,6 +536,8 @@ class UpdateNewsletterParams(TypedDict, total=False):
     subject_b: str | None
     subject_test_percent: int | None
     subject_test_hours: int | None
+    # [] removes the topics. An update with only topics works in any status.
+    topics: list[str]
 
 
 class _NewsletterChangelogMediaImageRequired(TypedDict):

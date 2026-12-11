@@ -58,6 +58,7 @@ class _MessageRequired(TypedDict):
 
 
 class Message(_MessageRequired, total=False):
+    cancel_if_replied: bool
     archive: SendArchiveStatus
 
 
@@ -191,6 +192,7 @@ class SendMessageParams(_SendMessageRequired, _SendMessageFrom, total=False):
     source_rfc_message_id: str
     headers: list[OutboundHeader]
     scheduled_at: str
+    cancel_if_replied: bool
     track_reply: bool
     add_signature: bool
     sandbox_outcome: SandboxOutcome
@@ -227,7 +229,9 @@ class ScheduledMessageUploadedAttachment(TypedDict):
 class ScheduledMessage(_ScheduledMessageRequired, total=False):
     # "settling": a send attempt may already have gone out and is being checked; the message
     # cannot be updated or cancelled until that resolves. Absent from servers older than the field.
-    status: Literal["scheduled", "settling"]
+    status: Literal["scheduled", "settling", "cancelled"]
+    cancel_if_replied: bool
+    cancel_reason: Literal["recipient_replied"] | None
     draft_email_id: str
     from_name: str
     text: str
@@ -245,6 +249,7 @@ class ScheduledMessageList(TypedDict):
 
 class ListScheduledMessagesParams(TypedDict, total=False):
     include_held: bool
+    include_cancelled: bool
     search: str
     limit: int
 
@@ -255,7 +260,12 @@ class _UpdateScheduledMessageRequired(TypedDict):
     scheduled_at: str
 
 
-class UpdateScheduledMessageParams(_UpdateScheduledMessageRequired, total=False):
+class _ScheduledReplyCancellationParams(TypedDict):
+    cancel_if_replied: bool
+
+
+class _ReplaceScheduledMessageParams(_UpdateScheduledMessageRequired, total=False):
+    cancel_if_replied: bool
     cc: list[EmailRecipientInput]
     bcc: list[EmailRecipientInput]
     html: str
@@ -263,6 +273,9 @@ class UpdateScheduledMessageParams(_UpdateScheduledMessageRequired, total=False)
     in_reply_to: str
     references: list[str]
     staged_attachment_ids: list[str]
+
+
+UpdateScheduledMessageParams = _ReplaceScheduledMessageParams | _ScheduledReplyCancellationParams
 
 
 class ListMessagesParams(PaginationParams, total=False):
@@ -327,6 +340,7 @@ class ReplyToMessageParams(_ReplyToMessageRequired, total=False):
     source_rfc_message_id: str
     headers: list[OutboundHeader]
     scheduled_at: str
+    cancel_if_replied: bool
     track_reply: bool
     add_signature: bool
     sandbox_outcome: SandboxOutcome

@@ -5,20 +5,21 @@ import json
 import httpx
 import pytest
 
-from shipmail import WEBHOOK_DELIVERY_EVENT_TYPES, WEBHOOK_EVENT_TYPES
+from shipmail import WEBHOOK_DELIVERY_EVENT_TYPES, WEBHOOK_EVENT_TYPES, SaveNewsletterFlowDraftParams
 from tests.conftest import json_response, make_async_client, make_client
 
 BASE = "/v1/newsletter-flows"
 ID = "nwsflow_1"
 FLOW = f"{BASE}/{ID}"
 CREATE = {"audience_id": "aud_1", "name": "Welcome", "template": "welcome_series"}
-DRAFT = {"revision": 1, "graph": {"trigger": {"kind": "subscribed"}, "first": "stp_000000000001", "steps": {
+DRAFT: SaveNewsletterFlowDraftParams = {"revision": 1, "graph": {"trigger": {"kind": "subscribed"}, "first": "stp_000000000001", "steps": {
     "stp_000000000001": {
         "kind": "condition", "condition": {"kind": "clicked", "stepId": None},
         "yes": "stp_000000000002", "no": None, "then": "stp_000000000003",
     },
     "stp_000000000002": {"kind": "exit"},
-    "stp_000000000003": {"kind": "wait", "minutes": 60, "from": "last_email", "next": None},
+    "stp_000000000003": {"kind": "wait", "minutes": 60, "from": "last_email", "next": "stp_000000000004"},
+    "stp_000000000004": {"kind": "set_field", "key": "plan", "value": "pro", "next": None},
 }}}
 PUBLISH = {"revision": 2, "email_updated_at": {"nws_1": "2026-11-25T10:00:00.000Z"}, "move_runs": False}
 EMAIL = {"subject": "Welcome", "content_markdown": "Thanks for subscribing."}

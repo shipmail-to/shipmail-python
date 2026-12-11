@@ -347,6 +347,11 @@ class SyncNewsletters:
             RequestOptions(method="PATCH", path=_newsletter(id), body=params, method_options=options)
         )
 
+    def duplicate(self, id: str, options: MethodOptions | None = None) -> Newsletter:
+        return self._client.request(
+            RequestOptions(method="POST", path=f"{_newsletter(id)}/duplicate", method_options=options)
+        )
+
     def preflight(self, id: str, options: MethodOptions | None = None) -> NewsletterPreflight:
         return self._client.request(
             RequestOptions(method="POST", path=f"{_newsletter(id)}/preflight", method_options=options)
@@ -678,6 +683,11 @@ class AsyncNewsletters:
     async def update(self, id: str, params: UpdateNewsletterParams, options: MethodOptions | None = None) -> Newsletter:
         return await self._client.request(
             RequestOptions(method="PATCH", path=_newsletter(id), body=params, method_options=options)
+        )
+
+    async def duplicate(self, id: str, options: MethodOptions | None = None) -> Newsletter:
+        return await self._client.request(
+            RequestOptions(method="POST", path=f"{_newsletter(id)}/duplicate", method_options=options)
         )
 
     async def preflight(self, id: str, options: MethodOptions | None = None) -> NewsletterPreflight:

@@ -428,6 +428,8 @@ mock_import = {
     "status_detail": None,
     "error": None,
     "resume_at": None,
+    "keep_fetching": False,
+    "last_sync_at": None,
     "counts": {
         "found": 100,
         "imported": 42,
@@ -1749,6 +1751,48 @@ class TestImports:
         result = client.mailboxes.cancel_import("mbx_123", "imp_abc123")
         assert result["status"] == "cancelled"
 
+    def test_sends_post_mailboxes_id_imports_import_id_stop(self) -> None:
+        stopped = {**mock_import, "status": "completed", "keep_fetching": False}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/mailboxes/mbx_123/imports/imp_abc123/stop"
+            assert request.content == b""
+            return json_response(stopped)
+
+        client = make_client(handler)
+        result = client.mailboxes.stop_import_sync("mbx_123", "imp_abc123")
+        assert result["status"] == "completed"
+        assert result["keep_fetching"] is False
+
+    def test_sends_keep_fetching_and_reads_the_sync_fields(self) -> None:
+        syncing = {
+            **mock_import,
+            "status": "syncing",
+            "keep_fetching": True,
+            "last_sync_at": "2026-12-07T10:00:00Z",
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content)["source"]["keep_fetching"] is True
+            return json_response(syncing, status_code=201)
+
+        client = make_client(handler)
+        result = client.mailboxes.create_import(
+            "mbx_123",
+            {
+                "source": {
+                    "type": "imap",
+                    "provider": "fastmail",
+                    "email": "old@fastmail.com",
+                    "password": "app-password",
+                    "keep_fetching": True,
+                }
+            },
+        )
+        assert result["status"] == "syncing"
+        assert result["last_sync_at"] == "2026-12-07T10:00:00Z"
+
     def test_sends_post_mailboxes_id_imports_import_id_resume(self) -> None:
         resumed = {**mock_import, "status": "queued"}
 
@@ -2012,6 +2056,19 @@ class TestImportsAsync:
         client = make_async_client(handler)
         result = await client.mailboxes.cancel_import("mbx_123", "imp_abc123")
         assert result["status"] == "cancelled"
+
+    @pytest.mark.asyncio
+    async def test_sends_post_mailboxes_id_imports_import_id_stop(self) -> None:
+        stopped = {**mock_import, "status": "completed"}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/mailboxes/mbx_123/imports/imp_abc123/stop"
+            return json_response(stopped)
+
+        client = make_async_client(handler)
+        result = await client.mailboxes.stop_import_sync("mbx_123", "imp_abc123")
+        assert result["status"] == "completed"
 
     @pytest.mark.asyncio
     async def test_sends_post_mailboxes_id_imports_import_id_resume(self) -> None:

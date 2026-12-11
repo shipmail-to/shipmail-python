@@ -28,6 +28,7 @@ mock_newsletter = {
     "view_in_browser": True,
     "feed_entry_url": None,
     "styling_mode": "styled",
+    "topics": [],
     "track_engagement": False,
     "add_utm_tags": False,
     "opened_count": None,
@@ -416,6 +417,14 @@ class TestNewsletters:
         assert prepared["upload_method"] == "PUT"
         assert prepared["complete_method"] == "POST"
 
+    def test_duplicate_posts_to_the_draft(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/newsletters/nws_123/duplicate"
+            return json_response({**mock_newsletter, "id": "nws_copy"}, 201)
+
+        assert make_client(handler).newsletters.duplicate("nws_123")["id"] == "nws_copy"
+
     def test_update_sends_patch(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.method == "PATCH"
@@ -460,6 +469,16 @@ class TestNewsletters:
         assert newsletter["opened_count"] == 12
         assert newsletter["clicked_count"] == 4
         assert newsletter["feed_click_count"] == 7
+
+    def test_update_sends_topics(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "PATCH"
+            assert json.loads(request.content) == {"topics": ["Databases"]}
+            return json_response({**mock_newsletter, "topics": ["Databases"]})
+
+        client = make_client(handler)
+        newsletter = client.newsletters.update("nws_123", {"topics": ["Databases"]})
+        assert newsletter["topics"] == ["Databases"]
 
     def test_preflight_sends_post(self) -> None:
         response = {"object": "newsletter_preflight", "newsletter_id": "nws_123", "status": "passed", "items": []}
@@ -540,6 +559,16 @@ class TestNewsletters:
 
 
 class TestAsyncNewsletters:
+    @pytest.mark.asyncio
+    async def test_duplicate_posts_to_the_draft(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/newsletters/nws_123/duplicate"
+            return json_response({**mock_newsletter, "id": "nws_copy"}, 201)
+
+        draft = await make_async_client(handler).newsletters.duplicate("nws_123")
+        assert draft["id"] == "nws_copy"
+
     @pytest.mark.asyncio
     async def test_send_to_more_posts_the_count(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

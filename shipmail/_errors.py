@@ -24,7 +24,7 @@ class ShipmailError(Exception):
     type: ErrorType | None
     request_id: str | None
     # A stable code for this refusal, when the server gives one, such as
-    # external_send_requires_review.
+    # external_send_requires_review or insufficient_scope.
     code: str | None
     retryable: bool
     outcome_unknown: bool
@@ -32,8 +32,9 @@ class ShipmailError(Exception):
     # Why an organization owner must act, when they can lift this refusal in
     # Shipmail. The error's type and status stay what they were.
     reason: str | None
-    # The Shipmail page to send the owner to. Retry with a new idempotency key
-    # afterwards.
+    # The Shipmail page to send the owner to. Retry once the owner acted: a
+    # refused request stores no response, so the same idempotency key runs the
+    # request again.
     action_url: str | None
     # The plan, trial or fixed limit that refused the request, when one did.
     limit: ErrorLimit | None
@@ -66,13 +67,16 @@ class ShipmailError(Exception):
 
 
 class AuthenticationError(ShipmailError):
-    def __init__(self, message: str, request_id: str | None = None) -> None:
+    def __init__(
+        self, message: str, request_id: str | None = None, *, code: str | None = None
+    ) -> None:
         super().__init__(
             message,
             status=401,
             type="authentication_error",
             request_id=request_id,
             retryable=False,
+            code=code,
         )
 
 
@@ -110,10 +114,11 @@ class ValidationError(ShipmailError):
         reason: str | None = None,
         action_url: str | None = None,
         code: str | None = None,
+        status: int = 422,
     ) -> None:
         super().__init__(
             message,
-            status=422,
+            status=status,
             type="validation_error",
             request_id=request_id,
             retryable=False,
@@ -125,6 +130,10 @@ class ValidationError(ShipmailError):
 
 
 class QuotaExceededError(ShipmailError):
+    # Which limits refused the request, each with a stable code, when the server
+    # says.
+    details: list[ApiErrorDetail] | None
+
     def __init__(
         self,
         message: str,
@@ -133,6 +142,8 @@ class QuotaExceededError(ShipmailError):
         reason: str | None = None,
         action_url: str | None = None,
         limit: ErrorLimit | None = None,
+        details: list[ApiErrorDetail] | None = None,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -143,22 +154,30 @@ class QuotaExceededError(ShipmailError):
             reason=reason,
             action_url=action_url,
             limit=limit,
+            code=code,
         )
+        self.details = details
 
 
 class NotFoundError(ShipmailError):
-    def __init__(self, message: str, request_id: str | None = None) -> None:
+    def __init__(
+        self, message: str, request_id: str | None = None, *, code: str | None = None
+    ) -> None:
         super().__init__(
             message,
             status=404,
             type="not_found",
             request_id=request_id,
             retryable=False,
+            code=code,
         )
 
 
 class RateLimitError(ShipmailError):
     retry_after: float | None
+    # Which limits refused the request, each with a stable code, when the server
+    # says.
+    details: list[ApiErrorDetail] | None
 
     def __init__(
         self,
@@ -166,6 +185,8 @@ class RateLimitError(ShipmailError):
         *,
         request_id: str | None = None,
         retry_after: float | None = None,
+        details: list[ApiErrorDetail] | None = None,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -173,8 +194,10 @@ class RateLimitError(ShipmailError):
             type="rate_limit_error",
             request_id=request_id,
             retryable=True,
+            code=code,
         )
         self.retry_after = retry_after
+        self.details = details
 
 
 class ConflictError(ShipmailError):
@@ -189,13 +212,18 @@ class ConflictError(ShipmailError):
         request_id: str | None = None,
         *,
         details: list[ApiErrorDetail] | None = None,
+        # 409 unless the server said otherwise; reusing an idempotency key with a
+        # different body answers 422.
+        status: int = 409,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
-            status=409,
+            status=status,
             type="conflict",
             request_id=request_id,
             retryable=False,
+            code=code,
         )
         self.details = details
 
@@ -235,6 +263,7 @@ class ReconciliationRequiredError(ShipmailError):
         request_id: str | None = None,
         *,
         message_id: str | None = None,
+        code: str | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -242,6 +271,7 @@ class ReconciliationRequiredError(ShipmailError):
             type="reconciliation_required",
             request_id=request_id,
             retryable=False,
+            code=code,
         )
         self.message_id = message_id
 
@@ -295,14 +325,20 @@ def map_error_from_response(
     code = raw_code if isinstance(raw_code, str) else None
 
     if error_type == "authentication_error":
-        return AuthenticationError(message, rid)
+        return AuthenticationError(message, rid, code=code)
     if error_type == "authorization_error":
         return AuthorizationError(
             message, rid, reason=reason, action_url=action_url, code=code
         )
     if error_type == "quota_exceeded":
         return QuotaExceededError(
-            message, rid, reason=reason, action_url=action_url, limit=limit
+            message,
+            rid,
+            reason=reason,
+            action_url=action_url,
+            limit=limit,
+            details=error.get("details"),
+            code=code,
         )
     if error_type == "validation_error":
         details = error.get("details")
@@ -313,17 +349,26 @@ def map_error_from_response(
             reason=reason,
             action_url=action_url,
             code=code,
+            status=status,
         )
     if error_type == "not_found":
-        return NotFoundError(message, rid)
+        return NotFoundError(message, rid, code=code)
     if error_type == "rate_limit_error":
         retry_after = error.get("retry_after")
-        return RateLimitError(message, request_id=rid, retry_after=retry_after)
+        return RateLimitError(
+            message,
+            request_id=rid,
+            retry_after=retry_after,
+            details=error.get("details"),
+            code=code,
+        )
     if error_type == "conflict":
-        return ConflictError(message, rid, details=error.get("details"))
+        return ConflictError(
+            message, rid, details=error.get("details"), status=status, code=code
+        )
     if error_type == "reconciliation_required":
         return ReconciliationRequiredError(
-            message, rid, message_id=error.get("message_id")
+            message, rid, message_id=error.get("message_id"), code=code
         )
     if error_type == "internal_error":
         return InternalServerError(message, rid, status=status, code=code)

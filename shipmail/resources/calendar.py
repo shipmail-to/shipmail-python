@@ -13,10 +13,12 @@ if TYPE_CHECKING:
         CalendarAvailabilityParams,
         CalendarEvent,
         CalendarEventMutationResult,
+        CalendarList,
         CreateCalendarEventParams,
         DeleteCalendarEventParams,
         GetCalendarEventParams,
         ListCalendarEventsParams,
+        ListCalendarsParams,
         UpdateCalendarEventParams,
     )
     from .._types.common import MethodOptions, PaginatedResponse
@@ -120,6 +122,22 @@ class SyncCalendar:
         self._client = client
         self.events = SyncCalendarEvents(client)
 
+    def list_calendars(
+        self, params: ListCalendarsParams, options: MethodOptions | None = None
+    ) -> CalendarList:
+        """The mailbox's own calendars, then the calendars its owner subscribed to.
+
+        Subscriptions are listed only when the key or connection acts for the mailbox owner.
+        """
+        return self._client.request(
+            RequestOptions(
+                method="GET",
+                path="/calendar/calendars",
+                query={"mailbox": params["mailbox"]},
+                method_options=options,
+            )
+        )
+
     def availability(
         self, params: CalendarAvailabilityParams, options: MethodOptions | None = None
     ) -> CalendarAvailability:
@@ -196,6 +214,22 @@ class AsyncCalendar:
     def __init__(self, client: AsyncShipmail) -> None:
         self._client = client
         self.events = AsyncCalendarEvents(client)
+
+    async def list_calendars(
+        self, params: ListCalendarsParams, options: MethodOptions | None = None
+    ) -> CalendarList:
+        """The mailbox's own calendars, then the calendars its owner subscribed to.
+
+        Subscriptions are listed only when the key or connection acts for the mailbox owner.
+        """
+        return await self._client.request(
+            RequestOptions(
+                method="GET",
+                path="/calendar/calendars",
+                query={"mailbox": params["mailbox"]},
+                method_options=options,
+            )
+        )
 
     async def availability(
         self, params: CalendarAvailabilityParams, options: MethodOptions | None = None

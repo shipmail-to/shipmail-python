@@ -115,6 +115,62 @@ class TestMapErrorFromResponse:
         assert err.status == 409
         assert err.retryable is False
 
+    def test_validation_error_keeps_the_status_the_server_sent(self) -> None:
+        for status in (400, 402, 413, 415):
+            body = {"error": {"type": "validation_error", "message": "Refused"}}
+            err = map_error_from_response(status, body)
+            assert isinstance(err, ValidationError)
+            assert err.status == status
+        assert ValidationError("Refused").status == 422
+
+    def test_conflict_keeps_the_status_the_server_sent(self) -> None:
+        body = {
+            "error": {
+                "type": "conflict",
+                "message": "Idempotency key already used with a different request body.",
+            }
+        }
+        err = map_error_from_response(422, body)
+        assert isinstance(err, ConflictError)
+        assert err.status == 422
+        assert ConflictError("Exists").status == 409
+
+    def test_every_server_error_type_keeps_the_top_level_code(self) -> None:
+        for status, error_type in (
+            (401, "authentication_error"),
+            (403, "quota_exceeded"),
+            (404, "not_found"),
+            (429, "rate_limit_error"),
+            (409, "conflict"),
+            (409, "reconciliation_required"),
+        ):
+            body = {"error": {"type": error_type, "message": "Refused", "code": "sending_throttled"}}
+            assert map_error_from_response(status, body).code == "sending_throttled"
+        rate = map_error_from_response(
+            429,
+            {"error": {"type": "rate_limit_error", "message": "Slow down", "code": "sending_throttled"}},
+        )
+        assert isinstance(rate, RateLimitError)
+        assert rate.code == "sending_throttled"
+
+    def test_rate_limit_and_quota_errors_keep_their_details(self) -> None:
+        details = [
+            {"field": "to", "code": "daily_recipient_limit", "message": "Daily recipient limit reached."}
+        ]
+        rate = map_error_from_response(
+            429,
+            {"error": {"type": "rate_limit_error", "message": "Slow down", "retry_after": 60, "details": details}},
+        )
+        assert isinstance(rate, RateLimitError)
+        assert rate.details == details
+        quota = map_error_from_response(
+            403, {"error": {"type": "quota_exceeded", "message": "Limit reached", "details": details}}
+        )
+        assert isinstance(quota, QuotaExceededError)
+        assert quota.details == details
+        assert RateLimitError("Slow down").details is None
+        assert QuotaExceededError("Limit reached").details is None
+
     def test_maps_internal_error(self) -> None:
         body = {"error": {"type": "internal_error", "message": "Something went wrong", "request_id": "req_7"}}
         err = map_error_from_response(500, body)

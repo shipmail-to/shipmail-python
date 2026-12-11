@@ -161,6 +161,8 @@ class Subscriber(TypedDict):
     not_mailable_reasons: list[NotMailableReason]
     merge_fields: MergeFields
     consent_source: str | None
+    # The reader's signup source, such as "checklist", or None.
+    signup_source: str | None
     created_at: str
     updated_at: str
 
@@ -217,6 +219,8 @@ class AddSubscriberParams(_AddSubscriberParamsRequired, total=False):
     merge_fields: MergeFields
     consent_source: str | None
     consent_ip: str | None
+    # A signup source such as "checklist": starts the live flows triggered by this source.
+    signup_source: str | None
 
 
 class _AddSubscribersBatchParamsRequired(TypedDict):

@@ -39,6 +39,7 @@ class TestScheduledMessages:
             query = parse_qs(request.url.query.decode())
             assert query == {
                 "include_held": ["true"],
+                "include_cancelled": ["true"],
                 "search": ["Christelle"],
                 "limit": ["25"],
             }
@@ -51,7 +52,7 @@ class TestScheduledMessages:
             )
 
         result = make_client(handler).scheduled_messages.list(
-            {"include_held": True, "search": "Christelle", "limit": 25}
+            {"include_held": True, "include_cancelled": True, "search": "Christelle", "limit": 25}
         )
         assert result["data"][0]["id"] == "msg_123"
         assert result["data"][0].get("status") == "settling"
@@ -104,8 +105,9 @@ class TestAsyncScheduledMessages:
             )
 
         client = make_async_client(handler)
-        result = await client.scheduled_messages.list()
+        result = await client.scheduled_messages.list({"include_cancelled": True})
         await client.scheduled_messages.cancel("msg_123")
 
+        assert requests[0].url.params["include_cancelled"] == "true"
         assert result["total"] == 1
         assert [request.method for request in requests] == ["GET", "DELETE"]

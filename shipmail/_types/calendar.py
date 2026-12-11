@@ -80,6 +80,7 @@ class CalendarEvent(TypedDict):
     calendar_id: str | None
     uid: str | None
     title: str | None
+    # The language guests get: the one saved on the event, else the mailbox owner's.
     invitation_language: CalendarInvitationLanguage
     description: str | None
     location: str | None
@@ -100,6 +101,52 @@ class CalendarEvent(TypedDict):
     attendees: list[CalendarAttendee]
     created_at: str | None
     updated_at: str | None
+    # True for an event of a subscribed calendar (an xevt_ id), which cannot be changed or deleted.
+    read_only: bool
+
+
+CalendarKind = Literal["mailbox", "subscription"]
+
+
+class MailboxCalendar(TypedDict):
+    object: Literal["calendar"]
+    id: str
+    kind: Literal["mailbox"]
+    mailbox: str
+    name: str
+    color: str | None
+    is_default: bool
+    read_only: bool
+
+
+# A calendar the mailbox owner subscribed to by address, listed only for a credential acting for
+# that owner. Read-only; its address is never returned.
+class SubscribedCalendar(TypedDict):
+    object: Literal["calendar"]
+    id: str
+    kind: Literal["subscription"]
+    mailbox: str
+    name: str
+    color: str | None
+    is_default: Literal[False]
+    read_only: Literal[True]
+    blocks_time: bool
+    shows_titles: bool
+    status: Literal["pending", "active"]
+    events_ready: bool
+    last_synced_at: str | None
+    sync_failing: bool
+
+
+CalendarSummary = MailboxCalendar | SubscribedCalendar
+
+
+class CalendarList(TypedDict):
+    data: list[CalendarSummary]
+
+
+class ListCalendarsParams(TypedDict):
+    mailbox: str
 
 
 class CalendarEventMutationResult(CalendarEvent):

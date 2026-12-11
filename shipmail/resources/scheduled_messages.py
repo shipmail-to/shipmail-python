@@ -34,6 +34,7 @@ class SyncScheduledMessages:
                 path="/scheduled-messages",
                 query={
                     "include_held": query.get("include_held"),
+                    "include_cancelled": query.get("include_cancelled"),
                     "search": query.get("search"),
                     "limit": query.get("limit"),
                 },
@@ -93,6 +94,7 @@ class AsyncScheduledMessages:
                 path="/scheduled-messages",
                 query={
                     "include_held": query.get("include_held"),
+                    "include_cancelled": query.get("include_cancelled"),
                     "search": query.get("search"),
                     "limit": query.get("limit"),
                 },
