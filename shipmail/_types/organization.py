@@ -40,7 +40,7 @@ class OrganizationAccessMailboxes(TypedDict):
 class OrganizationAccess(TypedDict):
     object: Literal["organization_access"]
     organization: OrganizationAccessOrganization
-    plan: Literal["free", "solo", "pro", "team", "scale"]
+    plan: Literal["free", "solo", "pro", "team", "scale", "newsletter"]
     # Mailboxes can be created now, by the same rule mailbox creation applies.
     has_access: bool
     trial: OrganizationAccessTrial
