@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         InboxDraft,
         InboxFullMessage,
         InboxMessageDetail,
+        InboxAttachmentText,
         InboxMessageAction,
         InboxMessages,
         InboxMessageSecurityReview,
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
         MailboxImports,
         MailboxRules,
         MoveInboxMessageParams,
+        ReadInboxAttachmentTextParams,
         ReleaseInboxMessageSecurityParams,
         RestoreMailboxImportParams,
         ResetMailboxPasswordParams,
@@ -588,6 +590,25 @@ class SyncMailboxes:
                     "blob_id": params.get("blob_id"),
                     "message_id": params.get("message_id"),
                     "name": params.get("name"),
+                },
+                method_options=options,
+            )
+        )
+
+    def read_inbox_attachment_text(
+        self,
+        id: str,
+        params: ReadInboxAttachmentTextParams,
+        options: MethodOptions | None = None,
+    ) -> InboxAttachmentText:
+        """Read text from a PDF, DOCX, XLSX, PPTX or UTF-8 text file up to 10 MB."""
+        return self._client.request(
+            RequestOptions(
+                method="GET",
+                path=f"/mailboxes/{quote(id, safe='')}/inbox/attachments/text",
+                query={
+                    "blob_id": params.get("blob_id"),
+                    "message_id": params.get("message_id"),
                 },
                 method_options=options,
             )
@@ -1382,6 +1403,25 @@ class AsyncMailboxes:
                     "blob_id": params.get("blob_id"),
                     "message_id": params.get("message_id"),
                     "name": params.get("name"),
+                },
+                method_options=options,
+            )
+        )
+
+    async def read_inbox_attachment_text(
+        self,
+        id: str,
+        params: ReadInboxAttachmentTextParams,
+        options: MethodOptions | None = None,
+    ) -> InboxAttachmentText:
+        """Read text from a PDF, DOCX, XLSX, PPTX or UTF-8 text file up to 10 MB."""
+        return await self._client.request(
+            RequestOptions(
+                method="GET",
+                path=f"/mailboxes/{quote(id, safe='')}/inbox/attachments/text",
+                query={
+                    "blob_id": params.get("blob_id"),
+                    "message_id": params.get("message_id"),
                 },
                 method_options=options,
             )

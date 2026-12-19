@@ -6,7 +6,16 @@ from typing import get_args
 import httpx
 import pytest
 
-from shipmail import NewsletterStatus
+from shipmail import (
+    NewsletterBlock,
+    NewsletterGalleryBlock,
+    NewsletterGalleryImage,
+    NewsletterPollBlock,
+    NewsletterProductBlock,
+    NewsletterStatus,
+    NewsletterTableBlock,
+    NewsletterTableOfContentsBlock,
+)
 from tests.conftest import json_response, make_async_client, make_client
 
 mock_newsletter = {
@@ -122,7 +131,8 @@ mock_newsletter_asset = {
 
 class TestNewsletters:
     def test_create_sends_post_with_blocks(self) -> None:
-        blocks = [
+        assert NewsletterPollBlock in get_args(NewsletterBlock)
+        blocks: list[NewsletterBlock] = [
             {"type": "heading", "level": 1, "text": "July updates"},
             {
                 "type": "paragraph",
@@ -140,6 +150,14 @@ class TestNewsletters:
                 "ratio": "50-50",
                 "left": {"title": "For teams", "body": "Shared inbox improvements."},
                 "right": {"title": "For agents", "body": "API and MCP improvements."},
+            },
+            {
+                "type": "poll",
+                "question": "What should we cover next?",
+                "answers": ["Team inboxes", "The API"],
+                "allow_comments": False,
+                "show_results": True,
+                "visibility": {"channel": "email"},
             },
         ]
 
@@ -469,6 +487,62 @@ class TestNewsletters:
         assert newsletter["opened_count"] == 12
         assert newsletter["clicked_count"] == 4
         assert newsletter["feed_click_count"] == 7
+
+    def test_update_round_trips_product_and_gallery_blocks(self) -> None:
+        assert NewsletterProductBlock in get_args(NewsletterBlock)
+        assert NewsletterGalleryBlock in get_args(NewsletterBlock)
+        image: NewsletterGalleryImage = {"image_url": "https://example.com/cup.jpg", "alt": "Blue cup"}
+        blocks: list[NewsletterBlock] = [
+            {
+                "type": "product",
+                "image_url": image["image_url"],
+                "alt": image["alt"],
+                "name": "Stoneware cup",
+                "label": "Shop",
+                "url": "https://example.com/cup",
+                "price": "$12",
+                "original_price": "$15",
+                "image_position": "above",
+                "visibility": {"channel": "email"},
+            },
+            {
+                "type": "gallery",
+                "images": [image, {"image_url": "https://example.com/plate.jpg", "alt": "Plate", "caption": None}],
+                "columns": 3,
+                "mobile_columns": 2,
+            },
+        ]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"blocks": blocks}
+            return json_response({**mock_newsletter, "blocks": blocks})
+
+        newsletter = make_client(handler).newsletters.update("nws_123", {"blocks": blocks})
+        assert newsletter["blocks"] == blocks
+
+    def test_update_round_trips_table_and_table_of_contents_blocks(self) -> None:
+        assert NewsletterTableBlock in get_args(NewsletterBlock)
+        assert NewsletterTableOfContentsBlock in get_args(NewsletterBlock)
+        blocks: list[NewsletterBlock] = [
+            {"type": "table_of_contents", "title": None, "depth": 3, "numbered": False, "linked": True},
+            {
+                "type": "table",
+                "headers": ["Item", "Price"],
+                "rows": [["Cup", "$12"], ["Plate", ""]],
+                "caption": "Prices",
+                "align": ["left", "right"],
+                "row_headers": True,
+                "mobile": "grid",
+                "visibility": {"channel": "email"},
+            },
+        ]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"blocks": blocks}
+            return json_response({**mock_newsletter, "blocks": blocks})
+
+        newsletter = make_client(handler).newsletters.update("nws_123", {"blocks": blocks})
+        assert newsletter["blocks"] == blocks
 
     def test_update_sends_topics(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

@@ -819,6 +819,7 @@ class _UpdateInboxThreadWorkflowParamsRequired(TypedDict):
 
 class UpdateInboxThreadWorkflowParams(_UpdateInboxThreadWorkflowParamsRequired, total=False):
     done: bool
+    track_reply: bool
     follow_up_at: str | None
 
 
@@ -837,6 +838,28 @@ class _DownloadInboxAttachmentParamsRequired(TypedDict):
 class DownloadInboxAttachmentParams(_DownloadInboxAttachmentParamsRequired, total=False):
     message_id: str
     name: str
+
+
+class _ReadInboxAttachmentTextParamsRequired(TypedDict):
+    blob_id: str
+
+
+class ReadInboxAttachmentTextParams(_ReadInboxAttachmentTextParamsRequired, total=False):
+    # Required when API-agent security hold is on unless the key has messages:review.
+    message_id: str
+
+
+class InboxAttachmentText(TypedDict):
+    object: Literal["inbox_attachment_text"]
+    mailbox_id: str
+    message_id: str | None
+    blob_id: str
+    # Shipmail detects the format from the file contents.
+    format: Literal["pdf", "docx", "xlsx", "pptx", "text"]
+    # Up to 100,000 characters. Empty for an image-only PDF.
+    text: str
+    # True if Shipmail stopped at 100,000 characters or 2,000 PDF pages.
+    truncated: bool
 
 
 class ReleaseInboxMessageSecurityParams(TypedDict):

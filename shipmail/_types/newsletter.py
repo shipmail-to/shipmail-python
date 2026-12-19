@@ -71,6 +71,8 @@ NewsletterRecipientReason = Literal[
     "content_in_review",
     "email_removed",
     "condition_not_met",
+    "topic",
+    "frequency",
     "skipped_other",
     "bounced",
     "complained",
@@ -172,6 +174,7 @@ class NewsletterHeadingBlockRequired(NewsletterBlockConditions):
 
 
 class NewsletterHeadingBlock(NewsletterHeadingBlockRequired, total=False):
+    cover: Literal["agentic", "saas", "playful", "developer"]
     level: Literal[1, 2, 3]
 
 
@@ -216,7 +219,17 @@ class NewsletterImageBlockRequired(NewsletterBlockConditions):
     alt: str
 
 
+class NewsletterImageCrop(TypedDict):
+    original_url: str
+    x: float
+    y: float
+    width: float
+    height: float
+
+
 class NewsletterImageBlock(NewsletterImageBlockRequired, total=False):
+    width_percent: int
+    crop: NewsletterImageCrop
     align: NewsletterButtonAlign
     link_url: str | None
     caption: str | None
@@ -238,6 +251,101 @@ class NewsletterColumnsBlockRequired(NewsletterBlockConditions):
 
 class NewsletterColumnsBlock(NewsletterColumnsBlockRequired, total=False):
     ratio: NewsletterColumnRatio
+
+
+class NewsletterLinkCardBlockRequired(NewsletterBlockConditions):
+    type: Literal["link_card"]
+    url: str
+
+
+class NewsletterLinkCardBlock(NewsletterLinkCardBlockRequired, total=False):
+    title: str | None
+    description: str | None
+    image_url: str | None
+    alt: str | None
+    layout: Literal["large", "compact", "text"]
+
+
+class NewsletterProductBlockRequired(NewsletterBlockConditions):
+    type: Literal["product"]
+    image_url: str
+    alt: str
+    name: str
+    label: str
+    url: str
+
+
+class NewsletterProductBlock(NewsletterProductBlockRequired, total=False):
+    """Use an HTTPS link without credentials. The image defaults to the left.
+
+    Prices are display strings of up to 40 characters. An original price requires a current price.
+    """
+
+    description: str | None
+    price: str | None
+    original_price: str | None
+    image_position: Literal["left", "above"]
+
+
+class NewsletterGalleryImageRequired(TypedDict):
+    image_url: str
+    alt: str
+
+
+class NewsletterGalleryImage(NewsletterGalleryImageRequired, total=False):
+    """An image with an optional caption and an optional HTTPS link without credentials."""
+
+    caption: str | None
+    url: str | None
+
+
+class NewsletterGalleryBlockRequired(NewsletterBlockConditions):
+    type: Literal["gallery"]
+    images: list[NewsletterGalleryImage]
+
+
+class NewsletterGalleryBlock(NewsletterGalleryBlockRequired, total=False):
+    """Show 2–6 images in three columns by default, or one column on mobile."""
+
+    columns: Literal[2, 3]
+    mobile_columns: Literal[1, 2]
+
+
+class NewsletterTableBlockRequired(NewsletterBlockConditions):
+    type: Literal["table"]
+    headers: list[str]
+    rows: list[list[str]]
+
+
+class NewsletterTableBlock(NewsletterTableBlockRequired, total=False):
+    """Use 2–4 nonblank headers (80 characters each) and 1–12 rows with one plain text cell per header.
+
+    Each row needs a nonblank cell. The first cell is required unless row_headers is false.
+    Shipmail trims cells and captions before checking the 300 and 120 character limits.
+    Columns default to left alignment and stack on mobile.
+    """
+
+    caption: str | None
+    align: list[Literal["left", "center", "right"]]
+    row_headers: bool
+    mobile: Literal["stack", "grid"]
+
+
+class NewsletterTableOfContentsBlockRequired(NewsletterBlockConditions):
+    type: Literal["table_of_contents"]
+
+
+class NewsletterTableOfContentsBlock(NewsletterTableOfContentsBlockRequired, total=False):
+    """List visible headings in document order from H1 through depth (default 2).
+
+    Entries are numbered and linked by default. A blank or null title hides the title.
+    The trimmed title can have up to 80 characters.
+    """
+
+    title: str | None
+    depth: Literal[2, 3]
+    numbered: bool
+    linked: bool
 
 
 class NewsletterLinkListItemRequired(TypedDict):
@@ -289,6 +397,22 @@ class NewsletterEventBlock(NewsletterBlockConditions):
     event_id: str
 
 
+class NewsletterPollBlockRequired(NewsletterBlockConditions):
+    type: Literal["poll"]
+    question: str
+    answers: list[str]
+
+
+class NewsletterPollBlock(NewsletterPollBlockRequired, total=False):
+    """Use a 1–160 character question and 2–6 answers of 1–80 characters after trimming.
+
+    Answers must be distinct ignoring case. Poll text cannot contain merge tags. Both options default to True.
+    """
+
+    allow_comments: bool
+    show_results: bool
+
+
 class NewsletterCustomHtmlBlock(NewsletterBlockConditions):
     type: Literal["custom_html"]
     html: str
@@ -303,12 +427,18 @@ NewsletterBlock = (
     | NewsletterImageBlock
     | NewsletterVideoBlock
     | NewsletterColumnsBlock
+    | NewsletterLinkCardBlock
+    | NewsletterProductBlock
+    | NewsletterGalleryBlock
+    | NewsletterTableBlock
+    | NewsletterTableOfContentsBlock
     | NewsletterLinkListBlock
     | NewsletterQuoteBlock
     | NewsletterDividerBlock
     | NewsletterSpacerBlock
     | NewsletterCodeBlock
     | NewsletterEventBlock
+    | NewsletterPollBlock
     | NewsletterCustomHtmlBlock
 )
 

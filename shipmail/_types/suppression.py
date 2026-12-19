@@ -110,6 +110,8 @@ class NewsletterOptoutLift(TypedDict):
 class ListSuppressionsParams(PaginationParams, total=False):
     scope: SuppressionScope
     reason: SuppressionEntryReason
+    # One exact address. A key limited to some mailboxes, domains or audiences must pass it.
+    email: str
 
 
 class _CreateSuppressionParamsRequired(TypedDict):

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from .._base_client import RequestOptions
-from .._pagination import AsyncPage, SyncPage
+from .._pagination import AsyncPage, SyncPage, _pagination_query
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
@@ -80,10 +80,7 @@ class SyncNewsletterDomains:
             RequestOptions(
                 method="GET",
                 path="/newsletter-domains",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -133,10 +130,7 @@ class SyncNewsletterSenderIdentities:
             RequestOptions(
                 method="GET",
                 path="/newsletter-sender-identities",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -328,10 +322,7 @@ class SyncNewsletters:
             RequestOptions(
                 method="GET",
                 path="/newsletters",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -416,10 +407,7 @@ class AsyncNewsletterDomains:
             RequestOptions(
                 method="GET",
                 path="/newsletter-domains",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -469,10 +457,7 @@ class AsyncNewsletterSenderIdentities:
             RequestOptions(
                 method="GET",
                 path="/newsletter-sender-identities",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -666,10 +651,7 @@ class AsyncNewsletters:
             RequestOptions(
                 method="GET",
                 path="/newsletters",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )

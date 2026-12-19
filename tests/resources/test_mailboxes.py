@@ -1237,6 +1237,42 @@ class TestInbox:
         )
         assert state["assigned_member_id"] == "mem_123"
 
+    def test_tracks_a_reply_retroactively(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "PATCH"
+            assert request.url.path == "/v1/mailboxes/mbx_123/inbox/threads/thr_123"
+            assert json.loads(request.content) == {
+                "track_reply": True,
+                "follow_up_at": "2027-01-15T09:00:00Z",
+                "expected_version": 7,
+            }
+            return json_response(
+                {
+                    "object": "inbox_thread_attention",
+                    "id": "thd_123",
+                    "thread_id": "thr_123",
+                    "conversation_id": "thd_123",
+                    "attention_state": "waiting_on_them",
+                    "version": 8,
+                    "attention_since": "2026-12-16T10:00:00.000Z",
+                    "done_at": None,
+                    "follow_up_at": "2027-01-15T09:00:00.000Z",
+                    "assigned_member_id": None,
+                }
+            )
+
+        state = make_client(handler).mailboxes.update_inbox_thread_attention(
+            "mbx_123",
+            "thr_123",
+            {
+                "track_reply": True,
+                "follow_up_at": "2027-01-15T09:00:00Z",
+                "expected_version": 7,
+            },
+        )
+        assert state["attention_state"] == "waiting_on_them"
+        assert state["version"] == 8
+
     def test_lists_reads_updates_and_deletes_reply_drafts(self) -> None:
         calls: list[tuple[str, str]] = []
 
@@ -1540,6 +1576,31 @@ class TestInbox:
             {"blob_id": "blob/123", "name": "invoice.pdf"},
         )
         assert data == b"\x01\x02\x03"
+
+    def test_sends_get_mailboxes_id_inbox_attachments_text(self) -> None:
+        attachment_text = {
+            "object": "inbox_attachment_text",
+            "mailbox_id": "mbx_123",
+            "message_id": "eml_123",
+            "blob_id": "blob/123",
+            "format": "pdf",
+            "text": "Invoice 2026-114",
+            "truncated": False,
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "GET"
+            assert request.url.path == "/v1/mailboxes/mbx_123/inbox/attachments/text"
+            assert str(request.url.params.get("blob_id")) == "blob/123"
+            assert str(request.url.params.get("message_id")) == "eml_123"
+            return json_response(attachment_text)
+
+        client = make_client(handler)
+        result = client.mailboxes.read_inbox_attachment_text(
+            "mbx_123",
+            {"blob_id": "blob/123", "message_id": "eml_123"},
+        )
+        assert result == attachment_text
 
     def test_sends_patch_mailboxes_id_inbox_messages_message_id(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:

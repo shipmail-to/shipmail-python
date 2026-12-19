@@ -40,6 +40,7 @@ class SyncSuppressions:
                 "limit": params.get("limit") if params else None,
                 "scope": params.get("scope") if params else None,
                 "reason": params.get("reason") if params else None,
+                "email": params.get("email") if params else None,
             },
             method_options=options,
         ))
@@ -50,9 +51,14 @@ class SyncSuppressions:
         limit: int | None = None,
         scope: SuppressionScope | None = None,
         reason: SuppressionEntryReason | None = None,
+        email: str | None = None,
     ) -> SyncPage[SuppressionEntry]:
-        """Suppressions and newsletter opt-outs, newest first. Tell them apart by "source"."""
-        return SyncPage(self._client, "/suppressions", {"limit": limit, "scope": scope, "reason": reason})
+        """Suppressions and newsletter opt-outs, newest first. Tell them apart by "source".
+        email checks one exact address; a key limited to some mailboxes, domains or audiences
+        can only list with it."""
+        return SyncPage(
+            self._client, "/suppressions", {"limit": limit, "scope": scope, "reason": reason, "email": email}
+        )
 
     def remove(self, email: str, options: MethodOptions | None = None) -> SuppressionRemoval | None:
         """Remove the address-health suppression. A newsletter opt-out is the reader's consent
@@ -106,6 +112,7 @@ class AsyncSuppressions:
                 "limit": params.get("limit") if params else None,
                 "scope": params.get("scope") if params else None,
                 "reason": params.get("reason") if params else None,
+                "email": params.get("email") if params else None,
             },
             method_options=options,
         ))
@@ -116,9 +123,14 @@ class AsyncSuppressions:
         limit: int | None = None,
         scope: SuppressionScope | None = None,
         reason: SuppressionEntryReason | None = None,
+        email: str | None = None,
     ) -> AsyncPage[SuppressionEntry]:
-        """Suppressions and newsletter opt-outs, newest first. Tell them apart by "source"."""
-        return AsyncPage(self._client, "/suppressions", {"limit": limit, "scope": scope, "reason": reason})
+        """Suppressions and newsletter opt-outs, newest first. Tell them apart by "source".
+        email checks one exact address; a key limited to some mailboxes, domains or audiences
+        can only list with it."""
+        return AsyncPage(
+            self._client, "/suppressions", {"limit": limit, "scope": scope, "reason": reason, "email": email}
+        )
 
     async def remove(self, email: str, options: MethodOptions | None = None) -> SuppressionRemoval | None:
         """Remove the address-health suppression. A newsletter opt-out is the reader's consent

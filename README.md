@@ -255,7 +255,7 @@ else:
 ```
 
 Every other path that would email an outside address for such a key, including a send with
-`scheduled_at` or custom `headers`, raises `AuthorizationError` with
+`scheduled_at`, `verification_code` or `headers`, raises `AuthorizationError` with
 `code == "external_send_requires_review"`.
 
 ### Transactional domains and senders
@@ -519,7 +519,9 @@ suppression was removed. Lift it with fresh consent instead:
 works for any address, and resubscribing a subscriber in their audience also lifts it.
 `client.suppressions.remove_batch({"emails": ["a@example.com", "b@example.com"]})` removes up to
 500 suppressions at once and returns one result per address; an address with only an opt-out is
-`skipped_consent_opt_out`.
+`skipped_consent_opt_out`. `client.suppressions.list({"email": "reader@example.com"})` checks one
+exact address; a key limited to some mailboxes, domains or audiences must pass `email` to list, and
+cannot remove suppressions.
 
 ### Templates
 

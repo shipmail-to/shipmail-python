@@ -5,8 +5,16 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 if TYPE_CHECKING:
     from ._client import AsyncShipmail, Shipmail
+    from ._types.common import PaginationParams
 
 T = TypeVar("T")
+
+
+def _pagination_query(params: PaginationParams | None) -> dict[str, str | int | bool | list[str] | None]:
+    return {
+        "cursor": params.get("cursor") if params else None,
+        "limit": params.get("limit") if params else None,
+    }
 
 
 class SyncPage(Generic[T]):

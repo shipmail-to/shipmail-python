@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from .._base_client import RequestOptions
-from .._pagination import AsyncPage, SyncPage
+from .._pagination import AsyncPage, SyncPage, _pagination_query
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
@@ -36,10 +36,7 @@ class SyncEventQueues:
             RequestOptions(
                 method="GET",
                 path="/event-queues",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -100,10 +97,7 @@ class AsyncEventQueues:
             RequestOptions(
                 method="GET",
                 path="/event-queues",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )

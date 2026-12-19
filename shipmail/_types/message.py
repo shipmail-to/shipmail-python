@@ -171,6 +171,11 @@ class _SendMessageRequired(TypedDict):
 _SendMessageFrom = TypedDict("_SendMessageFrom", {"from": str}, total=False)
 
 
+class _VerificationCode(TypedDict):
+    code: str
+    origin: str
+
+
 class SendMessageParams(_SendMessageRequired, _SendMessageFrom, total=False):
     mailbox_id: str
     subject: str
@@ -181,6 +186,8 @@ class SendMessageParams(_SendMessageRequired, _SendMessageFrom, total=False):
     text: str
     # A stored template. With it, omit subject, html and text.
     template: SendMessageTemplate
+    # Adds OTP-Token and derives missing text from HTML. Include the same code in each body.
+    verification_code: _VerificationCode
     in_reply_to: str
     references: list[str]
     # Base64 attachments, at most 20. The whole email can be up to 10 MB, attachments and encoding

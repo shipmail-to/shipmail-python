@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from .._base_client import RequestOptions
+from .._pagination import _pagination_query
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
@@ -40,10 +41,7 @@ class SyncReplyScans:
             RequestOptions(
                 method="GET",
                 path=f"/reply-scans/{quote(id, safe='')}/results",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )
@@ -73,10 +71,7 @@ class AsyncReplyScans:
             RequestOptions(
                 method="GET",
                 path=f"/reply-scans/{quote(id, safe='')}/results",
-                query={
-                    "cursor": params.get("cursor") if params else None,
-                    "limit": params.get("limit") if params else None,
-                },
+                query=_pagination_query(params),
                 method_options=options,
             )
         )

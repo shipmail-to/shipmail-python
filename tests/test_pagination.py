@@ -5,7 +5,15 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
+from shipmail._pagination import _pagination_query
+
 from .conftest import json_response, make_client
+
+
+def test_pagination_query_preserves_order_and_zero_limit() -> None:
+    assert list(_pagination_query(None).items()) == [("cursor", None), ("limit", None)]
+    assert _pagination_query({}) == _pagination_query(None)
+    assert list(_pagination_query({"limit": 0, "cursor": "next"}).items()) == [("cursor", "next"), ("limit", 0)]
 
 
 class TestSyncPagination:
