@@ -185,6 +185,7 @@ from ._types import (
     CreateAutomationParams,
     CreateBookingLinkParams,
     CreateBookingPageParams,
+    DuplicateBookingPageParams,
     CreateCalendarEventParams,
     CreatedMailboxAppPassword,
     CreateDomainParams,
@@ -565,6 +566,17 @@ from ._types.booking_settings import (
     BookingSettingsValues,
     UpdateBookingSettingsParams,
 )
+from ._types.file import (
+    CreateFileFolderParams,
+    CreateFileUploadParams,
+    FileDownload,
+    FileItem,
+    FileUpload,
+    FileUploadPart,
+    ListFilesParams,
+    SignFileUploadPartParams,
+    UpdateFileParams,
+)
 from ._version import VERSION as __version__
 from ._types import is_held_message, is_message_batch_item_error
 from ._webhook import verify_webhook
@@ -773,6 +785,7 @@ __all__ = [
     "CalendarInvitationSkipReason",
     "CreateBookingLinkParams",
     "CreateBookingPageParams",
+    "DuplicateBookingPageParams",
     "CreateCalendarEventParams",
     "DeleteCalendarEventParams",
     "GetCalendarEventParams",
@@ -788,6 +801,15 @@ __all__ = [
     "BookingSettings",
     "BookingSettingsValues",
     "UpdateBookingSettingsParams",
+    "CreateFileFolderParams",
+    "CreateFileUploadParams",
+    "FileDownload",
+    "FileItem",
+    "FileUpload",
+    "FileUploadPart",
+    "ListFilesParams",
+    "SignFileUploadPartParams",
+    "UpdateFileParams",
     "ListCalendarEventsParams",
     "Recurrence",
     "RecurrenceFrequency",

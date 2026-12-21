@@ -69,6 +69,8 @@ class BookingPage(TypedDict):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    last_bookable_date: str | None
+    redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None
     active: bool
     # Email the page's mailbox when a visitor books, reschedules or cancels.
@@ -116,6 +118,8 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    last_bookable_date: str | None
+    redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None
     active: bool
     # Defaults to True.
@@ -140,6 +144,13 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
     follow_up_message: str | None
 
 
+class DuplicateBookingPageParams(TypedDict, total=False):
+    name: str
+    slug: str
+    last_bookable_date: str | None
+    redirect_url: str | None
+
+
 class UpdateBookingPageParams(TypedDict, total=False):
     name: str
     mailbox: str
@@ -154,6 +165,8 @@ class UpdateBookingPageParams(TypedDict, total=False):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    last_bookable_date: str | None
+    redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None
     active: bool
     notify_host: bool

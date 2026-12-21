@@ -24,6 +24,8 @@ mock_page = {
     "buffer_minutes": 0,
     "minimum_notice_minutes": 0,
     "max_advance_days": 30,
+    "last_bookable_date": "2027-01-05",
+    "redirect_url": "https://example.com/thanks",
     "conferencing_provider": "zoom",
     "active": True,
     "notify_host": True,
@@ -240,6 +242,30 @@ class TestSlots:
         client = make_async_client(_slots_handler)
         result = await client.booking_pages.slots("bkp_1", {"from": "2026-11-09T00:00:00Z"})
         assert result["booking_page_id"] == "bkp_1"
+
+
+class TestDuplicate:
+    def test_duplicates_without_overrides(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/booking-pages/bkp_1/duplicate"
+            assert json.loads(request.content) == {}
+            return json_response({**mock_page, "active": False})
+
+        page = make_client(handler).booking_pages.duplicate("bkp_1")
+        assert page["last_bookable_date"] == "2027-01-05"
+        assert page["redirect_url"] == "https://example.com/thanks"
+
+    @pytest.mark.asyncio
+    async def test_async_clears_redirect(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/booking-pages/bkp_1/duplicate"
+            assert json.loads(request.content) == {"redirect_url": None}
+            return json_response({**mock_page, "active": False, "redirect_url": None})
+
+        page = await make_async_client(handler).booking_pages.duplicate("bkp_1", {"redirect_url": None})
+        assert page["redirect_url"] is None
 
 
 class TestUpdate:

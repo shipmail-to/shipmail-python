@@ -12,6 +12,7 @@ if TYPE_CHECKING:
         BookingPage,
         BookingPageSlots,
         CreateBookingPageParams,
+        DuplicateBookingPageParams,
         GetBookingPageSlotsParams,
         ListBookingPagesParams,
         UpdateBookingPageParams,
@@ -79,6 +80,19 @@ class SyncBookingPages:
             )
         )
 
+    def duplicate(
+        self,
+        id: str,
+        params: DuplicateBookingPageParams | None = None,
+        options: MethodOptions | None = None,
+    ) -> BookingPage:
+        """Copy settings into a paused page on the same mailbox."""
+        return self._client.request(
+            RequestOptions(
+                method="POST", path=f"{_page(id)}/duplicate", body=params or {}, method_options=options
+            )
+        )
+
     def update(
         self, id: str, params: UpdateBookingPageParams, options: MethodOptions | None = None
     ) -> BookingPage:
@@ -133,6 +147,19 @@ class AsyncBookingPages:
                 path=f"{_page(id)}/slots",
                 query=_slots_query(params),
                 method_options=options,
+            )
+        )
+
+    async def duplicate(
+        self,
+        id: str,
+        params: DuplicateBookingPageParams | None = None,
+        options: MethodOptions | None = None,
+    ) -> BookingPage:
+        """Copy settings into a paused page on the same mailbox."""
+        return await self._client.request(
+            RequestOptions(
+                method="POST", path=f"{_page(id)}/duplicate", body=params or {}, method_options=options
             )
         )
 

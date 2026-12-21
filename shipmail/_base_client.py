@@ -38,6 +38,7 @@ class RequestOptions:
     raw_body: bytes | None = None
     content_type: str | None = None
     method_options: dict[str, Any] | None = None
+    omit_idempotency_key: bool = False
 
 
 def _is_retryable_status(status: int) -> bool:
@@ -135,6 +136,7 @@ class BaseClient:
         method_options: dict[str, Any] | None = None,
         *,
         accept: str = "application/json",
+        omit_idempotency_key: bool = False,
     ) -> httpx.Headers:
         headers = httpx.Headers(self._default_headers)
         headers.update({
@@ -149,6 +151,8 @@ class BaseClient:
             idempotency_key = method_options.get("idempotency_key")
             if idempotency_key:
                 headers["Idempotency-Key"] = idempotency_key
+        if omit_idempotency_key:
+            headers.pop("Idempotency-Key", None)
         return headers
 
     def _get_timeout(self, method_options: dict[str, Any] | None = None) -> float:

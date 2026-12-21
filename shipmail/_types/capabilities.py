@@ -18,6 +18,8 @@ ApiKeyScope = Literal[
     "customers:write",
     "domains:read",
     "domains:write",
+    "files:read",
+    "files:write",
     "mailboxes:read",
     "mailboxes:export",
     "mailboxes:write",

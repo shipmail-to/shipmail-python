@@ -17,6 +17,7 @@ from ._base_client import (
     _is_retryable_status,
     _retry_delay,
 )
+from ._types import MethodOptions
 from ._errors import _UNKNOWN_OUTCOME_MESSAGE, APIConnectionError, ShipmailError, map_error_from_response
 from .resources.audiences import AsyncAudiences, SyncAudiences
 from .resources.automations import AsyncAutomations, SyncAutomations
@@ -31,6 +32,7 @@ from .resources.customers import AsyncCustomers, SyncCustomers
 from .resources.docs import AsyncDocs, SyncDocs
 from .resources.domains import AsyncDomains, SyncDomains
 from .resources.event_queues import AsyncEventQueues, SyncEventQueues
+from .resources.files import AsyncFiles, SyncFiles
 from .resources.mailboxes import AsyncMailboxes, SyncMailboxes
 from .resources.members import AsyncMembers, SyncMembers
 from .resources.messages import AsyncMessages, SyncMessages
@@ -89,6 +91,7 @@ class Shipmail(BaseClient):
     docs: SyncDocs
     domains: SyncDomains
     event_queues: SyncEventQueues
+    files: SyncFiles
     mailboxes: SyncMailboxes
     members: SyncMembers
     messages: SyncMessages
@@ -138,6 +141,7 @@ class Shipmail(BaseClient):
         self.docs = SyncDocs(self)
         self.domains = SyncDomains(self)
         self.event_queues = SyncEventQueues(self)
+        self.files = SyncFiles(self)
         self.mailboxes = SyncMailboxes(self)
         self.members = SyncMembers(self)
         self.messages = SyncMessages(self)
@@ -157,7 +161,9 @@ class Shipmail(BaseClient):
 
     def request(self, options: RequestOptions) -> Any:
         url = self._build_url(options.path, options.query)
-        headers = self._build_headers(options.method_options)
+        headers = self._build_headers(
+            options.method_options, omit_idempotency_key=options.omit_idempotency_key
+        )
         effective_timeout = self._get_timeout(options.method_options)
         last_error: ShipmailError | None = None
         can_retry = _can_retry(options, headers)
@@ -216,7 +222,10 @@ class Shipmail(BaseClient):
 
     def request_bytes(self, options: RequestOptions) -> bytes:
         url = self._build_url(options.path, options.query)
-        headers = self._build_headers(options.method_options, accept="application/octet-stream")
+        headers = self._build_headers(
+            options.method_options,
+            accept="application/octet-stream",
+        )
         effective_timeout = self._get_timeout(options.method_options)
         last_error: ShipmailError | None = None
         can_retry = _can_retry(options, headers)
@@ -257,6 +266,30 @@ class Shipmail(BaseClient):
 
         raise last_error or ShipmailError("Request failed after retries")
 
+    def fetch_external(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        content: bytes | None = None,
+        method_options: MethodOptions | None = None,
+    ) -> httpx.Response:
+        """Fetch a storage URL the API signed, such as a file download or an upload part.
+
+        The API key is never sent to it. The client's timeout applies, or the one in method_options.
+        """
+        try:
+            return self._http.request(
+                method,
+                url,
+                headers=headers,
+                content=content,
+                timeout=self._get_timeout(dict(method_options) if method_options else None),
+            )
+        except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
+            raise APIConnectionError(str(exc)) from exc
+
     def close(self) -> None:
         self._http.close()
 
@@ -280,6 +313,7 @@ class AsyncShipmail(BaseClient):
     docs: AsyncDocs
     domains: AsyncDomains
     event_queues: AsyncEventQueues
+    files: AsyncFiles
     mailboxes: AsyncMailboxes
     members: AsyncMembers
     messages: AsyncMessages
@@ -329,6 +363,7 @@ class AsyncShipmail(BaseClient):
         self.docs = AsyncDocs(self)
         self.domains = AsyncDomains(self)
         self.event_queues = AsyncEventQueues(self)
+        self.files = AsyncFiles(self)
         self.mailboxes = AsyncMailboxes(self)
         self.members = AsyncMembers(self)
         self.messages = AsyncMessages(self)
@@ -348,7 +383,9 @@ class AsyncShipmail(BaseClient):
 
     async def request(self, options: RequestOptions) -> Any:
         url = self._build_url(options.path, options.query)
-        headers = self._build_headers(options.method_options)
+        headers = self._build_headers(
+            options.method_options, omit_idempotency_key=options.omit_idempotency_key
+        )
         effective_timeout = self._get_timeout(options.method_options)
         last_error: ShipmailError | None = None
         can_retry = _can_retry(options, headers)
@@ -407,7 +444,10 @@ class AsyncShipmail(BaseClient):
 
     async def request_bytes(self, options: RequestOptions) -> bytes:
         url = self._build_url(options.path, options.query)
-        headers = self._build_headers(options.method_options, accept="application/octet-stream")
+        headers = self._build_headers(
+            options.method_options,
+            accept="application/octet-stream",
+        )
         effective_timeout = self._get_timeout(options.method_options)
         last_error: ShipmailError | None = None
         can_retry = _can_retry(options, headers)
@@ -447,6 +487,30 @@ class AsyncShipmail(BaseClient):
                 raise last_error
 
         raise last_error or ShipmailError("Request failed after retries")
+
+    async def fetch_external(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        content: bytes | None = None,
+        method_options: MethodOptions | None = None,
+    ) -> httpx.Response:
+        """Fetch a storage URL the API signed, such as a file download or an upload part.
+
+        The API key is never sent to it. The client's timeout applies, or the one in method_options.
+        """
+        try:
+            return await self._http.request(
+                method,
+                url,
+                headers=headers,
+                content=content,
+                timeout=self._get_timeout(dict(method_options) if method_options else None),
+            )
+        except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
+            raise APIConnectionError(str(exc)) from exc
 
     async def aclose(self) -> None:
         await self._http.aclose()
