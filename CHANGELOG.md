@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.19 (2026-12-22)
+
+
+### Features
+
+* invite teammates to bookings, reschedules and cancellations
+* prefill personal booking links, track reports and create Google Meet links for calendar events
+
+
+### Bug Fixes
+
+* accept version 0 when updating a conversation or drafting a reply, and correct the import and error types
+
 ## 0.6.18 (2026-12-21)
 
 

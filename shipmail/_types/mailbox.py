@@ -1144,6 +1144,7 @@ class CreateImportUploadParams(TypedDict):
     provider: MailboxImportFileProvider
     file_name: str
     size_bytes: int
+    source_fingerprint: str
 
 
 class RestoreMailboxImportParams(TypedDict):
@@ -1155,17 +1156,18 @@ class ImportUploadPart(TypedDict):
     upload_url: str
 
 
+class CompleteImportUploadPart(TypedDict):
+    part_number: int
+    etag: str
+
+
 class ImportUpload(TypedDict):
     object: Literal["import_upload"]
     file_id: str
     part_size_bytes: int
+    completed_parts: list[CompleteImportUploadPart]
     parts: list[ImportUploadPart]
     expires_in_seconds: int
-
-
-class CompleteImportUploadPart(TypedDict):
-    part_number: int
-    etag: str
 
 
 class CompleteImportUploadParams(TypedDict):

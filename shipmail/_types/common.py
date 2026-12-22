@@ -14,6 +14,7 @@ ErrorType = Literal[
     "not_found",
     "rate_limit_error",
     "conflict",
+    "reconciliation_required",
     "internal_error",
 ]
 

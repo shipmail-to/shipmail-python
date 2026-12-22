@@ -215,6 +215,7 @@ class CreateCalendarEventParams(_CreateCalendarEventRequired, total=False):
     duration: str
     all_day: bool
     location: str
+    conferencing_provider: Literal["google_meet"]
     video_url: str
     color: str
     status: CalendarEventStatus

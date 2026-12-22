@@ -75,6 +75,7 @@ class BookingPage(TypedDict):
     active: bool
     # Email the page's mailbox when a visitor books, reschedules or cancels.
     notify_host: bool
+    additional_attendees: list[str]
     # Visitors enter a code sent to their email before the booking is made.
     require_email_verification: bool
     questions: list[BookingPageQuestion]
@@ -124,6 +125,7 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
     active: bool
     # Defaults to True.
     notify_host: bool
+    additional_attendees: list[str]
     # Defaults to False.
     require_email_verification: bool
     # At most 10. Defaults to none.
@@ -170,6 +172,7 @@ class UpdateBookingPageParams(TypedDict, total=False):
     conferencing_provider: ConferencingProviderId | None
     active: bool
     notify_host: bool
+    additional_attendees: list[str]
     require_email_verification: bool
     # Replaces the whole list. Keep a question's "id" to keep it.
     questions: list[BookingPageQuestionInput]

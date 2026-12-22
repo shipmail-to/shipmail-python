@@ -46,7 +46,15 @@ class _CreateBookingLinkRequired(TypedDict):
     timezone: str
 
 
+class BookingLinkPrefill(TypedDict, total=False):
+    name: str
+    email: str
+    answers: dict[str, str]
+
+
 class CreateBookingLinkParams(_CreateBookingLinkRequired, total=False):
+    prefill: BookingLinkPrefill
+    metadata: dict[str, str]
     offered_ranges: list[BookingLinkRange]
     source_page_id: str | None
     description: str | None

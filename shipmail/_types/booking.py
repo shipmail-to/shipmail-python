@@ -27,6 +27,7 @@ class Booking(TypedDict):
     ends_at: str
     booker: BookingBooker
     booker_time_zone: str | None
+    metadata: dict[str, str]
     answers: list[BookingAnswer] | None
     created_at: str
     updated_at: str

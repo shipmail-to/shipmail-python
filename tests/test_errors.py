@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import get_args
+
 from shipmail import (
     ERROR_RECOVERY_REASONS,
     APIConnectionError,
@@ -16,6 +18,7 @@ from shipmail import (
     WebhookVerificationError,
 )
 from shipmail._errors import map_error_from_response
+from shipmail._types.common import ErrorType
 
 
 class TestMapErrorFromResponse:
@@ -146,6 +149,7 @@ class TestMapErrorFromResponse:
         ):
             body = {"error": {"type": error_type, "message": "Refused", "code": "sending_throttled"}}
             assert map_error_from_response(status, body).code == "sending_throttled"
+            assert error_type in get_args(ErrorType)
         rate = map_error_from_response(
             429,
             {"error": {"type": "rate_limit_error", "message": "Slow down", "code": "sending_throttled"}},

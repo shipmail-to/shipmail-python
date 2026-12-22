@@ -472,6 +472,7 @@ mock_import_upload = {
     "object": "import_upload",
     "file_id": "impf_abc123",
     "part_size_bytes": 33554432,
+    "completed_parts": [],
     "parts": [{"part_number": 1, "upload_url": "https://uploads.example.com/impf_abc123?part=1"}],
     "expires_in_seconds": 518400,
 }
@@ -1903,17 +1904,28 @@ class TestImports:
             assert request.method == "POST"
             assert request.url.path == "/v1/mailboxes/mbx_123/imports/files"
             body = json.loads(request.content)
-            assert body == {"provider": "takeout", "file_name": "takeout.mbox", "size_bytes": 1048576}
+            assert body == {
+                "provider": "takeout",
+                "file_name": "takeout.mbox",
+                "size_bytes": 1048576,
+                "source_fingerprint": "a" * 64,
+            }
             return json_response(mock_import_upload, status_code=201)
 
         client = make_client(handler)
         result = client.mailboxes.create_import_upload(
             "mbx_123",
-            {"provider": "takeout", "file_name": "takeout.mbox", "size_bytes": 1048576},
+            {
+                "provider": "takeout",
+                "file_name": "takeout.mbox",
+                "size_bytes": 1048576,
+                "source_fingerprint": "a" * 64,
+            },
         )
         assert result["object"] == "import_upload"
         assert result["file_id"] == "impf_abc123"
         assert result["parts"][0]["upload_url"].startswith("https://uploads.example.com/")
+        assert result["completed_parts"] == []
         assert result["expires_in_seconds"] == 518400
 
     def test_completes_and_aborts_import_uploads(self) -> None:
