@@ -36,6 +36,7 @@ ApiKeyScope = Literal[
     "messages:read",
     "messages:review",
     "messages:write",
+    "messages:delete",
     "drafts:write",
     "drafts:compose",
     "drafts:send",
