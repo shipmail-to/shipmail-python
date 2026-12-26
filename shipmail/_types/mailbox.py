@@ -185,7 +185,7 @@ class MailboxAppPasswordList(TypedDict):
 
 class CreateMailboxAppPasswordParams(TypedDict, total=False):
     name: str
-    expires_at: str
+    expires_at: str | None
     allowed_cidrs: list[str]
 
 
@@ -752,6 +752,7 @@ class _CreateInboxDraftParamsRequired(TypedDict):
 
 
 class CreateInboxDraftParams(_CreateInboxDraftParamsRequired, total=False):
+    add_signature: bool
     cc: list[EmailRecipientInput]
     bcc: list[EmailRecipientInput]
     subject: str
@@ -776,6 +777,7 @@ DraftAttachmentSelection = DraftAttachmentById | DraftAttachmentByStagedUpload
 
 
 class UpdateInboxDraftParams(TypedDict, total=False):
+    add_signature: bool
     # Name only what changes. text or html replaces the whole body, and files stay unless
     # attachments is given.
     to: list[EmailRecipientInput]
@@ -793,6 +795,7 @@ class _CreateInboxReplyDraftParamsRequired(TypedDict):
 
 
 class CreateInboxReplyDraftParams(_CreateInboxReplyDraftParamsRequired, total=False):
+    add_signature: bool
     text: str
     html: str
     reply_mode: Literal["reply", "reply_all"]
@@ -803,6 +806,7 @@ class CreateInboxReplyDraftParams(_CreateInboxReplyDraftParamsRequired, total=Fa
 
 
 class UpdateInboxReplyDraftParams(TypedDict, total=False):
+    add_signature: bool
     # The new body replaces the old one. html alone derives the text part. Send html, text,
     # attachments or quote_history; without html and text the body stays.
     text: str

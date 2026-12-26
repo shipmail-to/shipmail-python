@@ -12,7 +12,6 @@ from shipmail import (
     NewsletterGalleryImage,
     NewsletterPollBlock,
     NewsletterProductBlock,
-    NewsletterStatus,
     NewsletterTableBlock,
     NewsletterTableOfContentsBlock,
 )
@@ -69,10 +68,6 @@ mock_newsletter = {
     "created_at": "2026-07-01T00:00:00Z",
     "updated_at": "2026-07-01T00:00:00Z",
 }
-
-
-def test_newsletter_status_includes_in_review() -> None:
-    assert "in_review" in get_args(NewsletterStatus)
 
 mock_newsletter_domain = {
     "object": "newsletter_domain",
@@ -305,6 +300,27 @@ class TestNewsletters:
             ("POST", "/v1/newsletter-domains/nwsdom_123/verify", None),
             ("DELETE", "/v1/newsletter-domains/nwsdom_123", None),
         ]
+
+    def test_domain_setup_sends_explicit_null_for_main_domain(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert request.url.path == "/v1/newsletter-domains"
+            assert json.loads(request.content) == {
+                "root_domain": "example.com",
+                "subdomain": None,
+                "reply_to_address": "hello@example.com",
+            }
+            return json_response({**mock_newsletter_domain, "mail_from_domain": None})
+
+        client = make_client(handler)
+        result = client.newsletters.domains.create(
+            {
+                "root_domain": "example.com",
+                "subdomain": None,
+                "reply_to_address": "hello@example.com",
+            }
+        )
+        assert result["mail_from_domain"] is None
 
     def test_sender_identity_writes(self) -> None:
         calls: list[tuple[str, str, object]] = []

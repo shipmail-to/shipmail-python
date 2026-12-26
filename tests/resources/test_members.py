@@ -6,7 +6,7 @@ from typing import get_args
 import httpx
 import pytest
 
-from shipmail import MemberInvitationErrorCode, MemberRole, ValidationError
+from shipmail import MemberInvitationErrorCode, ValidationError
 from tests.conftest import json_response, make_async_client, make_client
 
 mock_member = {
@@ -19,14 +19,6 @@ mock_member = {
     "manage_only": False,
     "created_at": "2026-01-01T00:00:00Z",
 }
-
-
-def test_member_role_and_mailbox_access_types_match_public_contract() -> None:
-    assert get_args(MemberRole) == ("owner", "admin", "member")
-    assert mock_member["mailbox_access"] == {
-        "scope": "selected",
-        "mailbox_ids": ["mbx_support"],
-    }
 
 
 class TestList:

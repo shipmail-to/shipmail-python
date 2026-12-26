@@ -88,7 +88,8 @@ class NewsletterDomain(TypedDict):
     domain_name: str
     from_local_part: str
     from_address: str
-    mail_from_domain: str
+    # None when the newsletter sends from the hosted main domain.
+    mail_from_domain: str | None
     reply_to_address: str | None
     status: NewsletterDomainStatus
     dkim_status: NewsletterDomainRecordStatus
@@ -118,8 +119,9 @@ class _CreateNewsletterDomainRequired(TypedDict):
 
 
 class CreateNewsletterDomainParams(_CreateNewsletterDomainRequired, total=False):
-    # A label under root_domain ("news", the default) or the full name ("news.example.com").
-    subdomain: str
+    # A label under root_domain ("news", the default), the full name ("news.example.com"),
+    # or None to send from root_domain itself.
+    subdomain: str | None
     # The part before @ in the From address. Defaults to "updates".
     from_local_part: str
     reply_to_name: str
@@ -164,8 +166,14 @@ class NewsletterBlockVisibility(TypedDict, total=False):
     segment_rule: NewsletterBlockSegmentRule
 
 
+# Colors the block's section across the email. Consecutive blocks with the same background share one
+# section. "contrast" swaps the text and background colors. Ignored in plain styling.
+NewsletterBlockBackground = Literal["surface", "accent", "highlight", "contrast"]
+
+
 class NewsletterBlockConditions(TypedDict, total=False):
     visibility: NewsletterBlockVisibility
+    background: NewsletterBlockBackground
 
 
 class NewsletterHeadingBlockRequired(NewsletterBlockConditions):
@@ -174,13 +182,66 @@ class NewsletterHeadingBlockRequired(NewsletterBlockConditions):
 
 
 class NewsletterHeadingBlock(NewsletterHeadingBlockRequired, total=False):
+    """A cover sets its own size and alignment and has no eyebrow."""
+
     cover: Literal["agentic", "saas", "playful", "developer"]
     level: Literal[1, 2, 3]
+    # An HTTPS picture in place of the cover's illustration. Requires cover.
+    cover_image_url: str
+    # Display size, apart from the level.
+    size: Literal["small", "medium", "large", "xlarge"]
+    align: NewsletterButtonAlign
+    # A short line above the heading, up to 80 characters.
+    eyebrow: str | None
 
 
-class NewsletterParagraphBlock(NewsletterBlockConditions):
+class NewsletterParagraphBlockRequired(NewsletterBlockConditions):
     type: Literal["paragraph"]
     body: str
+
+
+class NewsletterParagraphBlock(NewsletterParagraphBlockRequired, total=False):
+    size: Literal["small", "large"]
+    align: NewsletterButtonAlign
+
+
+class NewsletterHeroBlockRequired(NewsletterBlockConditions):
+    type: Literal["hero"]
+    title: str
+
+
+class NewsletterHeroBlock(NewsletterHeroBlockRequired, total=False):
+    """A title of up to 200 characters with an optional picture and button.
+
+    The button needs both button_label and button_url. The image defaults to the right.
+    """
+
+    eyebrow: str | None
+    body: str | None
+    image_url: str | None
+    alt: str | None
+    image_position: Literal["right", "below"]
+    align: Literal["left", "center"]
+    button_label: str | None
+    button_url: str | None
+
+
+class NewsletterStat(TypedDict):
+    """A value of up to 12 characters over a label of up to 80."""
+
+    value: str
+    label: str
+
+
+class NewsletterStatsBlockRequired(NewsletterBlockConditions):
+    type: Literal["stats"]
+    items: list[NewsletterStat]
+
+
+class NewsletterStatsBlock(NewsletterStatsBlockRequired, total=False):
+    """Show 2–4 numbers side by side, centered by default."""
+
+    align: Literal["left", "center"]
 
 
 class NewsletterListBlockRequired(NewsletterBlockConditions):
@@ -209,7 +270,7 @@ class NewsletterButtonBlockRequired(NewsletterBlockConditions):
 
 
 class NewsletterButtonBlock(NewsletterButtonBlockRequired, total=False):
-    color_role: Literal["accent", "text"]
+    color_role: Literal["accent", "text", "highlight"]
     align: NewsletterButtonAlign
 
 
@@ -373,6 +434,8 @@ class NewsletterQuoteBlockRequired(NewsletterBlockConditions):
 
 class NewsletterQuoteBlock(NewsletterQuoteBlockRequired, total=False):
     cite: str | None
+    # "large" shows the quote as a centered statement.
+    variant: Literal["bar", "large"]
 
 
 class NewsletterDividerBlock(NewsletterBlockConditions):
@@ -421,6 +484,8 @@ class NewsletterCustomHtmlBlock(NewsletterBlockConditions):
 NewsletterBlock = (
     NewsletterHeadingBlock
     | NewsletterParagraphBlock
+    | NewsletterHeroBlock
+    | NewsletterStatsBlock
     | NewsletterListBlock
     | NewsletterCalloutBlock
     | NewsletterButtonBlock
@@ -446,7 +511,12 @@ NewsletterBlock = (
 NewsletterSubjectVariant = Literal["a", "b"]
 
 
-class Newsletter(TypedDict):
+class _NewsletterRemovedHtml(TypedDict, total=False):
+    # What Shipmail takes out of the custom HTML before it sends. Not in list responses.
+    removed_html: list[str]
+
+
+class Newsletter(_NewsletterRemovedHtml):
     object: Literal["newsletter"]
     id: str
     audience_id: str | None
@@ -470,6 +540,8 @@ class Newsletter(TypedDict):
     styling_mode: NewsletterStylingMode
     # Listed as Atom categories in the audience's feed and as topics on its newsletter website.
     topics: list[str]
+    # The audience author the issue is by. None shows the website's own author.
+    author_id: str | None
     track_engagement: bool
     add_utm_tags: bool
     opened_count: int | None
@@ -538,7 +610,12 @@ class NewsletterPreflight(TypedDict):
     url_breakdown: NewsletterUrlBreakdown
 
 
-class NewsletterPreviewWarning(TypedDict):
+class _NewsletterPreviewWarningRemoved(TypedDict, total=False):
+    # What Shipmail takes out of the custom HTML, for "unsupported_html_removed".
+    removed: list[str]
+
+
+class NewsletterPreviewWarning(_NewsletterPreviewWarningRemoved):
     kind: str
     severity: Literal["fail", "warn"]
     message: str
@@ -643,6 +720,8 @@ class CreateNewsletterParams(_CreateNewsletterRequired, total=False):
     subject_test_hours: int | None
     # Up to 5 topics of 1 to 40 characters, each an Atom category in the audience's feed.
     topics: list[str]
+    # An author of the audience. None shows the website's own author.
+    author_id: str | None
 
 
 class UpdateNewsletterParams(TypedDict, total=False):
@@ -668,6 +747,7 @@ class UpdateNewsletterParams(TypedDict, total=False):
     subject_test_hours: int | None
     # [] removes the topics. An update with only topics works in any status.
     topics: list[str]
+    author_id: str | None
 
 
 class _NewsletterChangelogMediaImageRequired(TypedDict):

@@ -20,15 +20,28 @@ if TYPE_CHECKING:
         ListSubscribersParams,
         ResendSubscriberConfirmationParams,
         ResubscribeSubscriberParams,
-        UnsubscribeSubscriberParams,
         Subscriber,
         SubscriberResult,
-        UpdateAudienceParams,
+        UnsubscribeSubscriberParams,
         UpdateAudienceFeedParams,
+        UpdateAudienceParams,
         UpdateSubscriberParams,
     )
     from .._types.common import MethodOptions, PaginatedResponse
     from .._types.newsletter_design import NewsletterDesign, NewsletterDesignState, PublishAudienceDesignBody
+    from .._types.newsletter_website import (
+        CreateNewsletterAuthorParams,
+        ListNewsletterAuthorsResponse,
+        NewsletterAuthor,
+        NewsletterDesignPreview,
+        NewsletterWebsite,
+        NewsletterWebsitePreview,
+        PreviewAudienceDesignParams,
+        PreviewNewsletterWebsiteParams,
+        SetNewsletterWebsiteDomainParams,
+        UpdateNewsletterAuthorParams,
+        UpdateNewsletterWebsiteParams,
+    )
     from .._types.segment import (
         CreateSegmentParams,
         ListSegmentsResponse,
@@ -67,6 +80,18 @@ def _segments(audience_id: str) -> str:
 
 def _segment(audience_id: str, segment_id: str) -> str:
     return f"{_segments(audience_id)}/{quote(segment_id, safe='')}"
+
+
+def _website(audience_id: str) -> str:
+    return f"/audiences/{quote(audience_id, safe='')}/website"
+
+
+def _authors(audience_id: str) -> str:
+    return f"/audiences/{quote(audience_id, safe='')}/authors"
+
+
+def _author(audience_id: str, author_id: str) -> str:
+    return f"{_authors(audience_id)}/{quote(author_id, safe='')}"
 
 
 def _member(audience_id: str, subscriber_id: str) -> str:
@@ -337,17 +362,172 @@ class SyncSegments:
         )
 
 
+class SyncAudienceWebsites:
+    def __init__(self, client: Shipmail) -> None:
+        self._client = client
+
+    def get(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return self._client.request(
+            RequestOptions(
+                method="GET",
+                path=_website(audience_id),
+                method_options=options,
+            )
+        )
+
+    def update(
+        self, audience_id: str, params: UpdateNewsletterWebsiteParams, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Change only the fields sent. Readers of a published website see the change at once."""
+        return self._client.request(
+            RequestOptions(
+                method="PATCH",
+                path=_website(audience_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    def preview(
+        self, audience_id: str, params: PreviewNewsletterWebsiteParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterWebsitePreview:
+        """Show a change on a page that opens for 1 hour, and save nothing."""
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/preview",
+                body=params or {},
+                method_options=options,
+            )
+        )
+
+    def publish(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/publish",
+                method_options=options,
+            )
+        )
+
+    def unpublish(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/unpublish",
+                method_options=options,
+            )
+        )
+
+    def set_domain(
+        self, audience_id: str, params: SetNewsletterWebsiteDomainParams, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Serve the website on your own domain. The result lists the DNS records to add."""
+        return self._client.request(
+            RequestOptions(
+                method="PUT",
+                path=f"{_website(audience_id)}/domain",
+                body=params,
+                method_options=options,
+            )
+        )
+
+    def remove_domain(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=f"{_website(audience_id)}/domain",
+                method_options=options,
+            )
+        )
+
+    def check_domain(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Look up the DNS records now."""
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/domain/check",
+                method_options=options,
+            )
+        )
+
+
+class SyncAudienceAuthors:
+    def __init__(self, client: Shipmail) -> None:
+        self._client = client
+
+    def list(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> ListNewsletterAuthorsResponse:
+        return self._client.request(
+            RequestOptions(
+                method="GET",
+                path=_authors(audience_id),
+                method_options=options,
+            )
+        )
+
+    def create(
+        self, audience_id: str, params: CreateNewsletterAuthorParams, options: MethodOptions | None = None
+    ) -> NewsletterAuthor:
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=_authors(audience_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    def update(
+        self, audience_id: str, author_id: str, params: UpdateNewsletterAuthorParams, options: MethodOptions | None = None
+    ) -> NewsletterAuthor:
+        return self._client.request(
+            RequestOptions(
+                method="PATCH",
+                path=_author(audience_id, author_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    def delete(
+        self, audience_id: str, author_id: str, options: MethodOptions | None = None
+    ) -> None:
+        self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=_author(audience_id, author_id),
+                method_options=options,
+            )
+        )
+
+
 class SyncAudiences:
+    authors: SyncAudienceAuthors
     feeds: SyncAudienceFeeds
     segments: SyncSegments
     subscribers: SyncSubscribers
+    website: SyncAudienceWebsites
     welcome_sequence: SyncWelcomeSequences
 
     def __init__(self, client: Shipmail) -> None:
         self._client = client
+        self.authors = SyncAudienceAuthors(client)
         self.feeds = SyncAudienceFeeds(client)
         self.segments = SyncSegments(client)
         self.subscribers = SyncSubscribers(client)
+        self.website = SyncAudienceWebsites(client)
         self.welcome_sequence = SyncWelcomeSequences(client)
 
     def create(self, params: CreateAudienceParams, options: MethodOptions | None = None) -> Audience:
@@ -391,6 +571,19 @@ class SyncAudiences:
                 method="POST",
                 path=f"/audiences/{quote(id, safe='')}/design/publish",
                 body=body,
+                method_options=options,
+            )
+        )
+
+    def preview_design(
+        self, id: str, params: PreviewAudienceDesignParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterDesignPreview:
+        """Show a design on a sample email. The design need not be saved."""
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/audiences/{quote(id, safe='')}/design/preview",
+                body=params or {},
                 method_options=options,
             )
         )
@@ -675,17 +868,172 @@ class AsyncSegments:
         )
 
 
+class AsyncAudienceWebsites:
+    def __init__(self, client: AsyncShipmail) -> None:
+        self._client = client
+
+    async def get(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return await self._client.request(
+            RequestOptions(
+                method="GET",
+                path=_website(audience_id),
+                method_options=options,
+            )
+        )
+
+    async def update(
+        self, audience_id: str, params: UpdateNewsletterWebsiteParams, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Change only the fields sent. Readers of a published website see the change at once."""
+        return await self._client.request(
+            RequestOptions(
+                method="PATCH",
+                path=_website(audience_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    async def preview(
+        self, audience_id: str, params: PreviewNewsletterWebsiteParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterWebsitePreview:
+        """Show a change on a page that opens for 1 hour, and save nothing."""
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/preview",
+                body=params or {},
+                method_options=options,
+            )
+        )
+
+    async def publish(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/publish",
+                method_options=options,
+            )
+        )
+
+    async def unpublish(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/unpublish",
+                method_options=options,
+            )
+        )
+
+    async def set_domain(
+        self, audience_id: str, params: SetNewsletterWebsiteDomainParams, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Serve the website on your own domain. The result lists the DNS records to add."""
+        return await self._client.request(
+            RequestOptions(
+                method="PUT",
+                path=f"{_website(audience_id)}/domain",
+                body=params,
+                method_options=options,
+            )
+        )
+
+    async def remove_domain(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        return await self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=f"{_website(audience_id)}/domain",
+                method_options=options,
+            )
+        )
+
+    async def check_domain(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> NewsletterWebsite:
+        """Look up the DNS records now."""
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_website(audience_id)}/domain/check",
+                method_options=options,
+            )
+        )
+
+
+class AsyncAudienceAuthors:
+    def __init__(self, client: AsyncShipmail) -> None:
+        self._client = client
+
+    async def list(
+        self, audience_id: str, options: MethodOptions | None = None
+    ) -> ListNewsletterAuthorsResponse:
+        return await self._client.request(
+            RequestOptions(
+                method="GET",
+                path=_authors(audience_id),
+                method_options=options,
+            )
+        )
+
+    async def create(
+        self, audience_id: str, params: CreateNewsletterAuthorParams, options: MethodOptions | None = None
+    ) -> NewsletterAuthor:
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=_authors(audience_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    async def update(
+        self, audience_id: str, author_id: str, params: UpdateNewsletterAuthorParams, options: MethodOptions | None = None
+    ) -> NewsletterAuthor:
+        return await self._client.request(
+            RequestOptions(
+                method="PATCH",
+                path=_author(audience_id, author_id),
+                body=params,
+                method_options=options,
+            )
+        )
+
+    async def delete(
+        self, audience_id: str, author_id: str, options: MethodOptions | None = None
+    ) -> None:
+        await self._client.request(
+            RequestOptions(
+                method="DELETE",
+                path=_author(audience_id, author_id),
+                method_options=options,
+            )
+        )
+
+
 class AsyncAudiences:
+    authors: AsyncAudienceAuthors
     feeds: AsyncAudienceFeeds
     segments: AsyncSegments
     subscribers: AsyncSubscribers
+    website: AsyncAudienceWebsites
     welcome_sequence: AsyncWelcomeSequences
 
     def __init__(self, client: AsyncShipmail) -> None:
         self._client = client
+        self.authors = AsyncAudienceAuthors(client)
         self.feeds = AsyncAudienceFeeds(client)
         self.segments = AsyncSegments(client)
         self.subscribers = AsyncSubscribers(client)
+        self.website = AsyncAudienceWebsites(client)
         self.welcome_sequence = AsyncWelcomeSequences(client)
 
     async def create(self, params: CreateAudienceParams, options: MethodOptions | None = None) -> Audience:
@@ -729,6 +1077,19 @@ class AsyncAudiences:
                 method="POST",
                 path=f"/audiences/{quote(id, safe='')}/design/publish",
                 body=body,
+                method_options=options,
+            )
+        )
+
+    async def preview_design(
+        self, id: str, params: PreviewAudienceDesignParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterDesignPreview:
+        """Show a design on a sample email. The design need not be saved."""
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"/audiences/{quote(id, safe='')}/design/preview",
+                body=params or {},
                 method_options=options,
             )
         )

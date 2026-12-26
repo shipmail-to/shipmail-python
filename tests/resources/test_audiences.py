@@ -613,3 +613,71 @@ async def test_newsletter_design_sync_and_async() -> None:
         ("POST", "/v1/audiences/aud_123/design/publish", {"expected_draft": design}),
         ("POST", "/v1/newsletters/nws_123/preview", {"design": design}),
     ] * 2
+
+
+NEWSLETTER_WEBSITE_CALLS: list[tuple[str, str]] = [
+    ("GET", "/v1/audiences/aud%2F1/website"),
+    ("PATCH", "/v1/audiences/aud_1/website"),
+    ("POST", "/v1/audiences/aud_1/website/preview"),
+    ("POST", "/v1/audiences/aud_1/website/publish"),
+    ("POST", "/v1/audiences/aud_1/website/unpublish"),
+    ("PUT", "/v1/audiences/aud_1/website/domain"),
+    ("POST", "/v1/audiences/aud_1/website/domain/check"),
+    ("DELETE", "/v1/audiences/aud_1/website/domain"),
+    ("GET", "/v1/audiences/aud_1/authors"),
+    ("POST", "/v1/audiences/aud_1/authors"),
+    ("PATCH", "/v1/audiences/aud_1/authors/nwsaut_1"),
+    ("DELETE", "/v1/audiences/aud_1/authors/nwsaut_1"),
+    ("POST", "/v1/audiences/aud_1/design/preview"),
+    ("POST", "/v1/newsletters/nws_1/preview/images"),
+    ("GET", "/v1/newsletters/starting-points?kind=layouts&id=digest"),
+]
+
+
+def _website_calls(client):  # type: ignore[no-untyped-def]
+    website, authors = client.audiences.website, client.audiences.authors
+    return [
+        lambda: website.get("aud/1"),
+        lambda: website.update("aud_1", {"title": None, "design": {"layout": "list"}}),
+        lambda: website.preview("aud_1", {"changes": {"title": "Hi"}, "views": ["phone"]}),
+        lambda: website.publish("aud_1"),
+        lambda: website.unpublish("aud_1"),
+        lambda: website.set_domain("aud_1", {"hostname": "news.example.com"}),
+        lambda: website.check_domain("aud_1"),
+        lambda: website.remove_domain("aud_1"),
+        lambda: authors.list("aud_1"),
+        lambda: authors.create("aud_1", {"name": "Ana"}),
+        lambda: authors.update("aud_1", "nwsaut_1", {"show_on_web": False}),
+        lambda: authors.delete("aud_1", "nwsaut_1"),
+        lambda: client.audiences.preview_design("aud_1", {"views": ["dark"]}),
+        lambda: client.newsletters.preview_images("nws_1", {"views": ["desktop"]}),
+        lambda: client.newsletters.list_starting_points({"kind": "layouts", "id": "digest"}),
+    ]
+
+
+class TestNewsletterWebsite:
+    def test_each_call_reaches_its_own_path(self) -> None:
+        seen: list[tuple[str, str]] = []
+        bodies: list[bytes] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append((request.method, request.url.raw_path.decode()))
+            bodies.append(request.content)
+            return json_response({})
+
+        for call in _website_calls(make_client(handler)):
+            call()
+        assert seen == NEWSLETTER_WEBSITE_CALLS
+        assert json.loads(bodies[1]) == {"title": None, "design": {"layout": "list"}}
+
+    @pytest.mark.asyncio
+    async def test_async_calls_reach_the_same_paths(self) -> None:
+        seen: list[tuple[str, str]] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append((request.method, request.url.raw_path.decode()))
+            return json_response({})
+
+        for call in _website_calls(make_async_client(handler)):
+            await call()
+        assert seen == NEWSLETTER_WEBSITE_CALLS

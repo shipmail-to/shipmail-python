@@ -69,6 +69,8 @@ class BookingPage(TypedDict):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    zoom_cloud_recording: bool
+    zoom_meeting_summary: bool
     last_bookable_date: str | None
     redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None
@@ -119,6 +121,8 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    zoom_cloud_recording: bool
+    zoom_meeting_summary: bool
     last_bookable_date: str | None
     redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None
@@ -149,6 +153,8 @@ class CreateBookingPageParams(_CreateBookingPageRequired, total=False):
 class DuplicateBookingPageParams(TypedDict, total=False):
     name: str
     slug: str
+    zoom_cloud_recording: bool
+    zoom_meeting_summary: bool
     last_bookable_date: str | None
     redirect_url: str | None
 
@@ -167,6 +173,8 @@ class UpdateBookingPageParams(TypedDict, total=False):
     buffer_minutes: int
     minimum_notice_minutes: int
     max_advance_days: int
+    zoom_cloud_recording: bool
+    zoom_meeting_summary: bool
     last_bookable_date: str | None
     redirect_url: str | None
     conferencing_provider: ConferencingProviderId | None

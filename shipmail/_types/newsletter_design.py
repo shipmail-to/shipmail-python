@@ -25,7 +25,12 @@ class DesignColor(DesignDarkColor):
     light: str
 
 
-class DesignColors(TypedDict):
+class _DesignSecondColor(TypedDict, total=False):
+    # A second brand color. A section, button or number can use it.
+    highlight: DesignColor
+
+
+class DesignColors(_DesignSecondColor):
     accent: DesignColor
     text: DesignColor
     muted: DesignColor
@@ -54,7 +59,7 @@ class DesignShape(TypedDict):
 
 class DesignComponents(TypedDict):
     buttonStyle: Literal["filled", "outline", "pill"]
-    buttonColor: Literal["accent", "text"]
+    buttonColor: Literal["accent", "text", "highlight"]
     dividerStyle: Literal["solid", "dashed", "dotted"]
     imageCorners: DesignCorners
     linkUnderline: bool

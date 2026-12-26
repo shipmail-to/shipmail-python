@@ -1149,6 +1149,7 @@ class TestInbox:
                     "expected_version": 7,
                     "reply_mode": "reply_all",
                     "quote_history": True,
+                    "add_signature": False,
                 }
                 return json_response(
                     {
@@ -1186,6 +1187,7 @@ class TestInbox:
                 "expected_version": 7,
                 "reply_mode": "reply_all",
                 "quote_history": True,
+                "add_signature": False,
             },
         )
         sent = client.mailboxes.send_inbox_reply_draft(
@@ -1480,11 +1482,13 @@ class TestInbox:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.method == "PATCH"
             assert request.url.path == "/v1/mailboxes/mbx_123/inbox/drafts/eml_draft"
-            assert json.loads(request.content) == {"text": "Corrected."}
+            assert json.loads(request.content) == {"text": "Corrected.", "add_signature": False}
             return json_response(mock_inbox_draft)
 
         client = make_client(handler)
-        draft = client.mailboxes.update_inbox_draft("mbx_123", "eml_draft", {"text": "Corrected."})
+        draft = client.mailboxes.update_inbox_draft(
+            "mbx_123", "eml_draft", {"text": "Corrected.", "add_signature": False}
+        )
         assert draft["id"] == "eml_draft"
 
     def test_creates_new_inbox_draft(self) -> None:
@@ -2274,3 +2278,11 @@ class TestAppPasswords:
             ("GET", "/v1/mailboxes/mbx_123/app-passwords"),
             ("DELETE", "/v1/mailboxes/mbx_123/app-passwords/appwd%3Aopaque%2F123"),
         ]
+
+    def test_creates_one_that_never_expires(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content) == {"name": "Printer", "expires_at": None}
+            return json_response({"object": "mailbox_app_password"}, status_code=201)
+
+        client = make_client(handler)
+        client.mailboxes.create_app_password("mbx_123", {"name": "Printer", "expires_at": None})

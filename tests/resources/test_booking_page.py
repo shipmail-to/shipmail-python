@@ -24,6 +24,8 @@ mock_page = {
     "buffer_minutes": 0,
     "minimum_notice_minutes": 0,
     "max_advance_days": 30,
+    "zoom_cloud_recording": True,
+    "zoom_meeting_summary": False,
     "last_bookable_date": "2027-01-05",
     "redirect_url": "https://example.com/thanks",
     "conferencing_provider": "zoom",
@@ -253,6 +255,8 @@ class TestDuplicate:
             return json_response({**mock_page, "active": False})
 
         page = make_client(handler).booking_pages.duplicate("bkp_1")
+        assert page["zoom_cloud_recording"] is True
+        assert page["zoom_meeting_summary"] is False
         assert page["last_bookable_date"] == "2027-01-05"
         assert page["redirect_url"] == "https://example.com/thanks"
 

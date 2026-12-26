@@ -42,6 +42,12 @@ if TYPE_CHECKING:
         UpdateNewsletterSenderIdentityParams,
         UploadNewsletterAssetParams,
     )
+    from .._types.newsletter_website import (
+        ListNewsletterStartingPointsParams,
+        ListNewsletterStartingPointsResponse,
+        NewsletterPreviewImages,
+        PreviewNewsletterImagesParams,
+    )
 
 
 def _newsletter(id: str) -> str:
@@ -357,6 +363,32 @@ class SyncNewsletters:
         return self._client.request(
             RequestOptions(
                 method="POST", path=f"{_newsletter(id)}/preview", body=params or {}, method_options=options
+            )
+        )
+
+    def preview_images(
+        self, id: str, params: PreviewNewsletterImagesParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterPreviewImages:
+        """Take pictures of the email as a sample subscriber receives it."""
+        return self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_newsletter(id)}/preview/images",
+                body=params or {},
+                method_options=options,
+            )
+        )
+
+    def list_starting_points(
+        self, params: ListNewsletterStartingPointsParams, options: MethodOptions | None = None
+    ) -> ListNewsletterStartingPointsResponse:
+        """List designs, layouts, saved templates or saved sections. Pass an id for the content of one."""
+        return self._client.request(
+            RequestOptions(
+                method="GET",
+                path="/newsletters/starting-points",
+                query=dict(params),
+                method_options=options,
             )
         )
 
@@ -686,6 +718,32 @@ class AsyncNewsletters:
         return await self._client.request(
             RequestOptions(
                 method="POST", path=f"{_newsletter(id)}/preview", body=params or {}, method_options=options
+            )
+        )
+
+    async def preview_images(
+        self, id: str, params: PreviewNewsletterImagesParams | None = None, options: MethodOptions | None = None
+    ) -> NewsletterPreviewImages:
+        """Take pictures of the email as a sample subscriber receives it."""
+        return await self._client.request(
+            RequestOptions(
+                method="POST",
+                path=f"{_newsletter(id)}/preview/images",
+                body=params or {},
+                method_options=options,
+            )
+        )
+
+    async def list_starting_points(
+        self, params: ListNewsletterStartingPointsParams, options: MethodOptions | None = None
+    ) -> ListNewsletterStartingPointsResponse:
+        """List designs, layouts, saved templates or saved sections. Pass an id for the content of one."""
+        return await self._client.request(
+            RequestOptions(
+                method="GET",
+                path="/newsletters/starting-points",
+                query=dict(params),
+                method_options=options,
             )
         )
 
