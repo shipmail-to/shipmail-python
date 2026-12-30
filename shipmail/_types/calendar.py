@@ -101,7 +101,8 @@ class CalendarEvent(TypedDict):
     attendees: list[CalendarAttendee]
     created_at: str | None
     updated_at: str | None
-    # True for an event of a subscribed calendar (an xevt_ id), which cannot be changed or deleted.
+    # True for an event of a subscribed calendar (an xevt_ id). Only its free_busy_status can be
+    # updated, and it cannot be deleted.
     read_only: bool
 
 

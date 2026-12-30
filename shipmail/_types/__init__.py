@@ -167,6 +167,7 @@ from .common import (
 from .domain import (
     CreateDomainParams,
     Domain,
+    DnsSetupLink,
     DomainDnsRecord,
     DomainDnsRecordKey,
     DomainDnsRecordSet,
@@ -931,6 +932,7 @@ __all__ = [
     "DownloadInboxAttachmentParams",
     "ReadInboxAttachmentTextParams",
     "Domain",
+    "DnsSetupLink",
     "DomainDnsRecord",
     "DomainDnsRecordKey",
     "DomainDnsRecordSet",

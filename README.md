@@ -72,6 +72,8 @@ updated = client.domains.update("dom_...", {"catch_all_mailbox_id": "mbx_..."})
 client.domains.delete("dom_...")
 result = client.domains.verify("dom_...")
 records = client.domains.get_dns_records("dom_...")
+# A link for the person who manages the DNS. They need no Shipmail account.
+link = client.domains.create_dns_setup_link("dom_...")
 health = client.domains.get_health("dom_...")
 ```
 

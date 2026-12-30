@@ -7,7 +7,8 @@ from .._base_client import RequestOptions
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
-    from .._types.common import MethodOptions
+    from .._types.common import MethodOptions, OneTimeSecretMethodOptions
+    from .._types.domain import DnsSetupLink
     from .._types.transactional import (
         CreateTransactionalDomainParams,
         TransactionalDomain,
@@ -44,6 +45,18 @@ class SyncTransactionalDomains:
             RequestOptions(method="POST", path=f"{_path(id)}/verify", method_options=options)
         )
 
+    def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return self._client.request(
+            RequestOptions(method="POST", path=f"{_path(id)}/dns-setup-link", method_options=options)
+        )
+
     def delete(self, id: str, options: MethodOptions | None = None) -> None:
         self._client.request(RequestOptions(method="DELETE", path=_path(id), method_options=options))
 
@@ -71,6 +84,18 @@ class AsyncTransactionalDomains:
     async def verify(self, id: str, options: MethodOptions | None = None) -> TransactionalDomain:
         return await self._client.request(
             RequestOptions(method="POST", path=f"{_path(id)}/verify", method_options=options)
+        )
+
+    async def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return await self._client.request(
+            RequestOptions(method="POST", path=f"{_path(id)}/dns-setup-link", method_options=options)
         )
 
     async def delete(self, id: str, options: MethodOptions | None = None) -> None:

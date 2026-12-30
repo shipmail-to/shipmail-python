@@ -68,15 +68,20 @@ class ListTransactionalSendersParams(TypedDict, total=False):
     domain_id: str
 
 
-class CreateTransactionalSenderParams(TypedDict):
+class _RequiredTransactionalSenderParams(TypedDict):
     domain_id: str
-    mailbox_id: str
     local_part: str
     display_name: str
 
 
-# At least one field. A move applies first, then `state`, then `refuse_disposable`.
+class CreateTransactionalSenderParams(_RequiredTransactionalSenderParams, total=False):
+    mailbox_id: str
+    reply_to: str
+
+
+# At least one field. A move applies first, then `state`, `reply_to` and `refuse_disposable`.
 class UpdateTransactionalSenderParams(TypedDict, total=False):
     state: Literal["active", "disabled"]
     mailbox_id: str
+    reply_to: str
     refuse_disposable: bool

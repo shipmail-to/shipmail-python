@@ -62,6 +62,13 @@ class DomainVerificationResult(TypedDict):
     dmarc_managed_externally: bool
 
 
+class DnsSetupLink(TypedDict):
+    object: Literal["dns_setup_link"]
+    url: str
+    expires_at: str
+    automatic_setup_provider: str | None
+
+
 DomainDnsRecordKey = Literal["mx", "spf", "mail_from_mx", "mail_from_spf", "dkim", "dmarc"]
 DomainDnsRecordStatus = Literal["verified", "not_found", "mismatch", "pending"]
 

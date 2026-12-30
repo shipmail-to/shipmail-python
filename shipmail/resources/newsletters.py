@@ -8,7 +8,8 @@ from .._pagination import AsyncPage, SyncPage, _pagination_query
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
-    from .._types.common import MethodOptions, PaginatedResponse
+    from .._types.common import MethodOptions, OneTimeSecretMethodOptions, PaginatedResponse
+    from .._types.domain import DnsSetupLink
     from .._types.newsletter import (
         CreateNewsletterDomainParams,
         CreateNewsletterFromChangelogParams,
@@ -115,6 +116,18 @@ class SyncNewsletterDomains:
             RequestOptions(
                 method="POST", path=f"{_newsletter_domain(id)}/verify", method_options=options
             )
+        )
+
+    def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return self._client.request(
+            RequestOptions(method="POST", path=f"{_newsletter_domain(id)}/dns-setup-link", method_options=options)
         )
 
     def delete(self, id: str, options: MethodOptions | None = None) -> None:
@@ -468,6 +481,18 @@ class AsyncNewsletterDomains:
             RequestOptions(
                 method="POST", path=f"{_newsletter_domain(id)}/verify", method_options=options
             )
+        )
+
+    async def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return await self._client.request(
+            RequestOptions(method="POST", path=f"{_newsletter_domain(id)}/dns-setup-link", method_options=options)
         )
 
     async def delete(self, id: str, options: MethodOptions | None = None) -> None:

@@ -143,6 +143,51 @@ class TestGetDnsRecords:
         assert result["object"] == "dns_record_set"
 
 
+mock_setup_link = {
+    "object": "dns_setup_link",
+    "url": "https://shipmail.to/dns/token",
+    "expires_at": "2027-01-13T10:00:00.000Z",
+    "automatic_setup_provider": None,
+}
+
+SETUP_LINK_PATHS = [
+    "/v1/domains/dom_123/dns-setup-link",
+    "/v1/newsletter-domains/nwsdom_123/dns-setup-link",
+    "/v1/transactional-domains/txdom_123/dns-setup-link",
+]
+
+
+class TestDomainsCreateDnsSetupLink:
+    def test_every_kind_of_domain(self) -> None:
+        paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "POST"
+            assert "Idempotency-Key" not in request.headers
+            paths.append(request.url.path)
+            return json_response(mock_setup_link, 201)
+
+        client = make_client(handler)
+        assert client.domains.create_dns_setup_link("dom_123") == mock_setup_link
+        client.newsletters.domains.create_dns_setup_link("nwsdom_123")
+        client.transactional_domains.create_dns_setup_link("txdom_123")
+        assert paths == SETUP_LINK_PATHS
+
+    @pytest.mark.asyncio
+    async def test_async_every_kind_of_domain(self) -> None:
+        paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            paths.append(request.url.path)
+            return json_response(mock_setup_link, 201)
+
+        client = make_async_client(handler)
+        assert await client.domains.create_dns_setup_link("dom_123") == mock_setup_link
+        await client.newsletters.domains.create_dns_setup_link("nwsdom_123")
+        await client.transactional_domains.create_dns_setup_link("txdom_123")
+        assert paths == SETUP_LINK_PATHS
+
+
 mock_health = {
     "object": "domain_health",
     "domain_id": "dom_123",

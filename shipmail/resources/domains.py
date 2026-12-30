@@ -8,9 +8,10 @@ from .._pagination import AsyncPage, SyncPage, _pagination_query
 
 if TYPE_CHECKING:
     from .._client import AsyncShipmail, Shipmail
-    from .._types.common import MethodOptions, PaginatedResponse
+    from .._types.common import MethodOptions, OneTimeSecretMethodOptions, PaginatedResponse
     from .._types.domain import (
         CreateDomainParams,
+        DnsSetupLink,
         Domain,
         DomainDnsRecordSet,
         DomainHealth,
@@ -72,6 +73,18 @@ class SyncDomains:
     def verify(self, id: str, options: MethodOptions | None = None) -> DomainVerificationResult:
         return self._client.request(RequestOptions(method="POST", path=f"/domains/{quote(id, safe='')}/verification", method_options=options))
 
+    def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return self._client.request(
+            RequestOptions(method="POST", path=f"/domains/{quote(id, safe='')}/dns-setup-link", method_options=options)
+        )
+
     def search(self, params: SearchDomainsParams, options: MethodOptions | None = None) -> DomainSearchResponse:
         return self._client.request(RequestOptions(method="POST", path="/domains/search", body=params, method_options=options))
 
@@ -125,6 +138,18 @@ class AsyncDomains:
 
     async def verify(self, id: str, options: MethodOptions | None = None) -> DomainVerificationResult:
         return await self._client.request(RequestOptions(method="POST", path=f"/domains/{quote(id, safe='')}/verification", method_options=options))
+
+    async def create_dns_setup_link(
+        self, id: str, options: OneTimeSecretMethodOptions | None = None
+    ) -> DnsSetupLink:
+        """Create a link that anyone can open to add the DNS records.
+
+        It replaces the domain's previous link. The address is in this response only, and an
+        Idempotency-Key is refused.
+        """
+        return await self._client.request(
+            RequestOptions(method="POST", path=f"/domains/{quote(id, safe='')}/dns-setup-link", method_options=options)
+        )
 
     async def search(self, params: SearchDomainsParams, options: MethodOptions | None = None) -> DomainSearchResponse:
         return await self._client.request(RequestOptions(method="POST", path="/domains/search", body=params, method_options=options))
